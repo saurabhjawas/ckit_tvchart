@@ -1,0 +1,144 @@
+{
+  "chart": {
+    "default_symbol": "RELIANCE",
+    "timeframe": "D",
+    "history_months": 250,
+    "closed_sessions": true,
+    "log_scale": true,
+    "price_indicator_labels": false,
+    "gridlines": true,
+    "light_theme": false,
+    "stock_name_visible": true,
+    "crosshair_values": true
+  },
+  "panels": {
+    "watchlist_visible": true,
+    "indicators_visible": false
+  },
+  "volume": {
+    "visible": true,
+    "type": "histogram",
+    "opacity": 30,
+    "ma_enabled": true,
+    "ma_length": 9,
+    "ma_color": "#ff9800"
+  },
+  "indicators": {
+    "ma": {
+      "enabled": true,
+      "params": {
+        "ma1_enabled": true,
+        "ma1_type": "ema",
+        "ma1_length": 10,
+        "ma2_enabled": false,
+        "ma2_type": "sma",
+        "ma2_length": 50,
+        "ma3_enabled": false,
+        "ma3_type": "sma",
+        "ma3_length": 100,
+        "ma4_enabled": false,
+        "ma4_type": "sma",
+        "ma4_length": 200,
+        "ma5_enabled": false,
+        "ma5_type": "ema",
+        "ma5_length": 14
+      },
+      "series_style": {
+        "ma1": {
+          "color": "#EE4B2B",
+          "opacity": 100,
+          "lineWidth": 1,
+          "lineStyle": 0
+        },
+        "ma2": {
+          "color": "#FF9800",
+          "opacity": 100,
+          "lineWidth": 1,
+          "lineStyle": 0
+        },
+        "ma3": {
+          "color": "#26A69A",
+          "opacity": 100,
+          "lineWidth": 1,
+          "lineStyle": 0
+        },
+        "ma4": {
+          "color": "#E91E63",
+          "opacity": 100,
+          "lineWidth": 1,
+          "lineStyle": 0
+        },
+        "ma5": {
+          "color": "#AB47BC",
+          "opacity": 100,
+          "lineWidth": 1,
+          "lineStyle": 0
+        }
+      }
+    },
+    "rsi": {
+      "enabled": true,
+      "params": {
+        "length": 14,
+        "level_30": true,
+        "level_40": true,
+        "level_50": true,
+        "level_60": true,
+        "level_70": true
+      },
+      "style": {
+        "color": "#9C27B0",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0
+      }
+    },
+    "darvas_box": {
+      "enabled": true,
+      "params": {
+        "length": 5
+      },
+      "series_style": {
+        "top": {
+          "color": "#26a69a",
+          "opacity": 30,
+          "lineWidth": 4,
+          "lineStyle": 0
+        },
+        "bottom": {
+          "color": "#ef5350",
+          "opacity": 30,
+          "lineWidth": 4,
+          "lineStyle": 0
+        }
+      }
+    },
+    "mansfield_rs": {
+      "enabled": false,
+      "params": {
+        "benchmark": "Nifty 500",
+        "length": 52,
+        "show_zero_line": true
+      },
+      "style": {
+        "color": "#00BCD4",
+        "opacity": 100,
+        "lineWidth": 1,
+        "lineStyle": 0
+      }
+    },
+    "pocket_pivot": {
+      "enabled": false,
+      "params": {
+        "lookback": 10,
+        "day_basis": "candle"
+      },
+      "style": {
+        "color": "#00E676",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0
+      }
+    }
+  }
+}
