@@ -1322,6 +1322,8 @@ const TOOL_LABELS = {
   fib: "Fibonacci Retracement",
   channel: "Parallel Channel",
   measure: "Measure",
+  pricerange: "Price Range",
+  brush: "Brush",
   text: "Text Note",
 };
 
@@ -1526,6 +1528,16 @@ function getDrawingHandles(drawing, canvasWidth) {
     if (p0.x === null || p0.y === null) return [];
     return [{ idx: 0, x: p0.x, y: p0.y }];
   }
+  if (drawing.type === "brush" && pts.length > 0) {
+    const first = anchorToPixel(pts[0]);
+    const last = anchorToPixel(pts[pts.length - 1]);
+    const handles = [];
+    if (first.x !== null && first.y !== null) handles.push({ idx: 0, x: first.x, y: first.y });
+    if (pts.length > 1 && last.x !== null && last.y !== null) {
+      handles.push({ idx: pts.length - 1, x: last.x, y: last.y });
+    }
+    return handles;
+  }
   const handles = [];
   for (let i = 0; i < Math.min(pts.length, 3); i++) {
     const p = anchorToPixel(pts[i]);
@@ -1584,6 +1596,19 @@ function hitTestDrawing(drawing, px, py, canvasWidth) {
     return null;
   }
 
+  if (drawing.type === "brush" && pts.length >= 2) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = anchorToPixel(pts[i]);
+      const b = anchorToPixel(pts[i + 1]);
+      if (a.x !== null && a.y !== null && b.x !== null && b.y !== null) {
+        if (distToSegmentSq(px, py, a.x, a.y, b.x, b.y) <= tolSq) {
+          return { hit: true, handleIdx: null };
+        }
+      }
+    }
+    return null;
+  }
+
   if (pts.length >= 2) {
     const p0 = anchorToPixel(pts[0]);
     const p1 = anchorToPixel(pts[1]);
@@ -1605,7 +1630,7 @@ function hitTestDrawing(drawing, px, py, canvasWidth) {
       if (distToSegmentSq(px, py, p0.x, p0.y, endPt.x, endPt.y) <= tolSq) {
         return { hit: true, handleIdx: null };
       }
-    } else if (drawing.type === "rect" || drawing.type === "measure") {
+    } else if (drawing.type === "rect" || drawing.type === "measure" || drawing.type === "pricerange") {
       const left = Math.min(p0.x, p1.x);
       const right = Math.max(p0.x, p1.x);
       const top = Math.min(p0.y, p1.y);
@@ -1702,6 +1727,34 @@ function drawSingleDrawing(ctx, drawing, canvasWidth, isSelected, isDraft = fals
       ctx.strokeRect(p0.x, p0.y - 18, tw, 20);
       ctx.fillStyle = st.color || "#2962FF";
       ctx.fillText(txt, p0.x + 6, p0.y - 4);
+    }
+  } else if (drawing.type === "brush" && pts.length >= 1) {
+    const mapped = pts.map(pt => anchorToPixel(pt)).filter(p => p.x !== null && p.y !== null);
+    if (mapped.length === 1) {
+      ctx.beginPath();
+      ctx.arc(mapped[0].x, mapped[0].y, Math.max(1.5, lineWidth * 0.6), 0, Math.PI * 2);
+      ctx.fillStyle = strokeColor;
+      ctx.fill();
+    } else if (mapped.length > 1) {
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(mapped[0].x, mapped[0].y);
+      for (let i = 1; i < mapped.length - 1; i++) {
+        const xc = (mapped[i].x + mapped[i + 1].x) * 0.5;
+        const yc = (mapped[i].y + mapped[i + 1].y) * 0.5;
+        ctx.quadraticCurveTo(mapped[i].x, mapped[i].y, xc, yc);
+      }
+      const lastPt = mapped[mapped.length - 1];
+      ctx.lineTo(lastPt.x, lastPt.y);
+      ctx.stroke();
+    }
+    if (drawing.text && mapped.length > 0) {
+      const endPt = mapped[mapped.length - 1];
+      ctx.setLineDash([]);
+      ctx.font = "600 11px system-ui, sans-serif";
+      ctx.fillStyle = st.color || "#2962FF";
+      ctx.fillText(drawing.text, endPt.x + 6, endPt.y - 6);
     }
   } else if (pts.length >= 2) {
     const p0 = anchorToPixel(pts[0]);
@@ -1814,6 +1867,77 @@ function drawSingleDrawing(ctx, drawing, canvasWidth, isSelected, isDraft = fals
         ctx.strokeRect(boxX, boxY, boxW, 20);
         ctx.fillStyle = st.color || "#2962FF";
         ctx.fillText(summary, boxX + 7, boxY + 14);
+      } else if (drawing.type === "pricerange") {
+        const left = Math.min(p0.x, p1.x);
+        const right = Math.max(p0.x, p1.x);
+        const top = Math.min(p0.y, p1.y);
+        const bottom = Math.max(p0.y, p1.y);
+        const w = Math.max(1, right - left);
+        const h = Math.max(1, bottom - top);
+
+        const price0 = Number(pts[0].price);
+        const price1 = Number(pts[1].price);
+        const diffPts = price1 - price0;
+        const diffPct = price0 !== 0 ? (diffPts / price0) * 100 : 0;
+        const isUp = diffPts >= 0;
+        const idx0 = pts[0].time && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, pts[0].time)
+          ? state.candleIndexByTime[pts[0].time]
+          : null;
+        const idx1 = pts[1].time && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, pts[1].time)
+          ? state.candleIndexByTime[pts[1].time]
+          : null;
+        const barsCount = idx0 !== null && idx1 !== null ? Math.abs(idx1 - idx0) : 0;
+
+        const baseHex = st.color || (isUp ? "#26a69a" : "#ef5350");
+        ctx.fillStyle = hexToRgba(baseHex, st.fillOpacity ?? 16);
+        ctx.fillRect(left, top, w, h);
+
+        ctx.strokeStyle = hexToRgba(baseHex, st.opacity ?? 100);
+        ctx.strokeRect(left, top, w, h);
+
+        // Center vertical range arrow & horizontal price guide lines
+        const midX = left + w * 0.5;
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        ctx.moveTo(left, p0.y);
+        ctx.lineTo(right, p0.y);
+        ctx.moveTo(left, p1.y);
+        ctx.lineTo(right, p1.y);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.moveTo(midX, top);
+        ctx.lineTo(midX, bottom);
+        ctx.stroke();
+
+        const sign = diffPts >= 0 ? "+" : "";
+        const line1 = `${sign}${diffPts.toFixed(2)} pts (${sign}${diffPct.toFixed(2)}%)`;
+        const line2 = `${formatPriceNumber(price0)} → ${formatPriceNumber(price1)} (${barsCount} bars)`;
+
+        ctx.setLineDash([]);
+        ctx.font = "600 11px system-ui, sans-serif";
+        const w1 = ctx.measureText(line1).width;
+        ctx.font = "500 10px system-ui, sans-serif";
+        const w2 = ctx.measureText(line2).width;
+        const boxW = Math.max(w1, w2) + 16;
+        const boxH = 30;
+        const boxX = Math.min(Math.max(4, left + (w - boxW) * 0.5), Math.max(4, canvasWidth - boxW - 72));
+        const boxY = Math.min(Math.max(8, top + (h - boxH) * 0.5), Math.max(8, h - boxH - 8));
+
+        ctx.fillStyle = state.isLightTheme ? "rgba(255,255,255,0.94)" : "rgba(19,23,34,0.94)";
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        ctx.strokeStyle = baseHex;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        ctx.fillStyle = baseHex;
+        ctx.font = "600 11px system-ui, sans-serif";
+        ctx.fillText(line1, boxX + 8, boxY + 13);
+        ctx.fillStyle = state.isLightTheme ? "#131722" : "#d1d4dc";
+        ctx.font = "500 10px system-ui, sans-serif";
+        ctx.fillText(line2, boxX + 8, boxY + 25);
       }
 
       if (drawing.text && drawing.type !== "hline" && drawing.type !== "text") {
@@ -2028,7 +2152,7 @@ function buildDrawingStyle(toolType) {
     opacity: 100,
     lineWidth: 2,
     lineStyle: toolType === "hline" ? 2 : 0,
-    fillOpacity: toolType === "rect" || toolType === "channel" || toolType === "measure" ? 18 : 10,
+    fillOpacity: toolType === "rect" || toolType === "channel" || toolType === "measure" || toolType === "pricerange" ? 18 : 10,
     extendLeft: false,
     extendRight: toolType === "ray",
   };
@@ -2168,8 +2292,8 @@ drawingCanvas.addEventListener("pointerdown", async (e) => {
     state.draftDrawing = {
       id: `drw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       type: tool,
-      timeframe: tool === "measure" ? state.currentTF : null,
-      points: [anchor, anchor],
+      timeframe: (tool === "measure" || tool === "pricerange" || tool === "brush") ? state.currentTF : null,
+      points: tool === "brush" ? [anchor] : [anchor, anchor],
       stepIndex: 1,
       requiredPoints: reqPoints,
       style: buildDrawingStyle(tool),
@@ -2227,6 +2351,15 @@ drawingCanvas.addEventListener("pointermove", (e) => {
   }
 
   if (state.draftDrawing) {
+    if (state.draftDrawing.type === "brush") {
+      const pts = state.draftDrawing.points;
+      const prev = pts[pts.length - 1];
+      if (!prev || prev.time !== anchor.time || prev.price !== anchor.price) {
+        pts.push(anchor);
+      }
+      renderDrawingsCanvas();
+      return;
+    }
     const idx = state.draftDrawing.stepIndex || 1;
     state.draftDrawing.points[idx] = anchor;
     renderDrawingsCanvas();
@@ -2262,8 +2395,19 @@ drawingCanvas.addEventListener("pointerup", async (e) => {
   if (state.draftDrawing) {
     const { x, y } = getWrapperPointerPos(e);
     const anchor = pixelToAnchor(x, y);
-    const idx = state.draftDrawing.stepIndex || 1;
-    state.draftDrawing.points[idx] = anchor;
+    if (state.draftDrawing.type === "brush") {
+      const pts = state.draftDrawing.points;
+      const prev = pts[pts.length - 1];
+      if (!prev || prev.time !== anchor.time || prev.price !== anchor.price) {
+        pts.push(anchor);
+      }
+      if (pts.length === 1) {
+        pts.push(anchor);
+      }
+    } else {
+      const idx = state.draftDrawing.stepIndex || 1;
+      state.draftDrawing.points[idx] = anchor;
+    }
 
     if (state.draftDrawing.requiredPoints === 3 && idx === 1) {
       state.draftDrawing.stepIndex = 2;
