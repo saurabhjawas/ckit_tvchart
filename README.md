@@ -20,7 +20,7 @@
   "chart": {
     "default_symbol": "RELIANCE",
     "timeframe": "D",
-    "history_months": 145,
+    "history_months": 250,
     "closed_sessions": true,
     "log_scale": true,
     "price_indicator_labels": false,
@@ -31,7 +31,7 @@
   },
   "panels": {
     "watchlist_visible": true,
-    "indicators_visible": true
+    "indicators_visible": false
   },
   "volume": {
     "visible": true,
@@ -132,7 +132,7 @@
       }
     },
     "mansfield_rs": {
-      "enabled": true,
+      "enabled": false,
       "params": {
         "benchmark": "Nifty 500",
         "length": 52,
@@ -156,6 +156,87 @@
         "opacity": 100,
         "lineWidth": 2,
         "lineStyle": 0
+      }
+    }
+  },
+  "drawings": {
+    "default_color": "#E75480",
+    "tools": {
+      "hline": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 2,
+        "fontSize": 11
+      },
+      "trendline": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0,
+        "extendLeft": false,
+        "extendRight": false
+      },
+      "ray": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0,
+        "extendLeft": false,
+        "extendRight": true
+      },
+      "segment": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0
+      },
+      "rect": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0,
+        "fillOpacity": 18
+      },
+      "fib": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0
+      },
+      "channel": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0,
+        "fillOpacity": 18
+      },
+      "measure": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0,
+        "fillOpacity": 18
+      },
+      "pricerange": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0,
+        "fillOpacity": 18
+      },
+      "brush": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0
+      },
+      "text": {
+        "color": "#E75480",
+        "opacity": 100,
+        "lineWidth": 2,
+        "lineStyle": 0,
+        "fontSize": 12
       }
     }
   }

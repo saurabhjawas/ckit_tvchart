@@ -213,6 +213,11 @@ function applyPreIndicatorConfig() {
     state.isStockNameVisible = chartCfg.stock_name_visible;
   }
 
+  const drawingsCfg = cfg.drawings || {};
+  if (typeof drawingsCfg.default_color === "string" && drawingsCfg.default_color.trim()) {
+    drawColorPicker.value = drawingsCfg.default_color.trim().toLowerCase();
+  }
+
   if (typeof panelsCfg.drawings_visible === "boolean") {
     drawingToolbar.classList.toggle("hidden", !panelsCfg.drawings_visible);
     toggleDrawingsBtn.classList.toggle("active", panelsCfg.drawings_visible);
@@ -1305,7 +1310,6 @@ const propWidthEl = document.getElementById("prop-width");
 const propLineOpacityEl = document.getElementById("prop-line-opacity");
 const propLineOpacityValEl = document.getElementById("prop-line-opacity-val");
 const propStyleEl = document.getElementById("prop-style");
-const propFillColorEl = document.getElementById("prop-fill-color");
 const propFillOpacityEl = document.getElementById("prop-fill-opacity");
 const propFillOpacityValEl = document.getElementById("prop-fill-opacity-val");
 const propTextEl = document.getElementById("prop-text");
@@ -1364,7 +1368,6 @@ function syncDrawingPopover() {
   const st = drw.style || {};
   const baseHex = (st.color || "#2962ff").toLowerCase();
   const lineOp = Number(st.opacity ?? 100);
-  const fillHex = (st.fillColor || st.color || "#2962ff").toLowerCase();
   const fillOp = Number(st.fillOpacity ?? 18);
   const textHex = (st.textColor || st.color || "#2962ff").toLowerCase();
   const textOp = Number(st.textOpacity ?? 100);
@@ -1383,7 +1386,6 @@ function syncDrawingPopover() {
   } else {
     propsFillSection.classList.add("hidden");
   }
-  propFillColorEl.value = fillHex;
   propFillOpacityEl.value = String(fillOp);
   propFillOpacityValEl.textContent = `${fillOp}%`;
 
@@ -2169,7 +2171,7 @@ async function applyPopoverChangesToSelected(shouldPersist = true) {
     lineWidth: Number(propWidthEl.value) || 2,
     opacity: Number.isFinite(lineOp) ? lineOp : 100,
     lineStyle: Number(propStyleEl.value) ?? 0,
-    fillColor: (propFillColorEl.value || propColorEl.value || "#2962ff").toUpperCase(),
+    fillColor: (propColorEl.value || "#2962ff").toUpperCase(),
     fillOpacity: Number.isFinite(fillOp) ? fillOp : 18,
     textColor: (propTextColorEl.value || propColorEl.value || "#2962ff").toUpperCase(),
     textOpacity: Number.isFinite(textOp) ? textOp : 100,
@@ -2195,8 +2197,6 @@ propWidthEl.addEventListener("change", () => applyPopoverChangesToSelected(true)
 propLineOpacityEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
 propLineOpacityEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
 propStyleEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
-propFillColorEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
-propFillColorEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
 propFillOpacityEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
 propFillOpacityEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
 propTextEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
@@ -2214,19 +2214,50 @@ drawClearAllBtn.addEventListener("click", async () => {
 });
 
 function buildDrawingStyle(toolType) {
-  const hex = (drawColorPicker.value || "#2962ff").toUpperCase();
+  const drawingsCfg = (state.appConfig && state.appConfig.drawings) || {};
+  const toolCfg = (drawingsCfg.tools && drawingsCfg.tools[toolType]) || {};
+
+  const fallbackHex = (
+    toolCfg.color ||
+    drawingsCfg.default_color ||
+    drawColorPicker.value ||
+    "#2962ff"
+  ).toUpperCase();
+
+  const opacityVal = toolCfg.opacity !== undefined ? Number(toolCfg.opacity) : 100;
+  const lineWidthVal = toolCfg.lineWidth !== undefined ? Number(toolCfg.lineWidth) : 2;
+  const lineStyleVal = toolCfg.lineStyle !== undefined
+    ? Number(toolCfg.lineStyle)
+    : (toolType === "hline" ? 2 : 0);
+
+  const fillHex = (toolCfg.color || fallbackHex).toUpperCase();
+  const fillOpacityVal = toolCfg.fillOpacity !== undefined
+    ? Number(toolCfg.fillOpacity)
+    : (drawingHasShadedArea(toolType) ? 18 : 10);
+
+  const textHex = (toolCfg.textColor || toolCfg.color || fallbackHex).toUpperCase();
+  const textOpacityVal = toolCfg.textOpacity !== undefined ? Number(toolCfg.textOpacity) : 100;
+  const fontSizeVal = toolCfg.fontSize !== undefined
+    ? Number(toolCfg.fontSize)
+    : (toolType === "text" ? 12 : 11);
+
+  const extendLeftVal = toolCfg.extendLeft !== undefined ? Boolean(toolCfg.extendLeft) : false;
+  const extendRightVal = toolCfg.extendRight !== undefined
+    ? Boolean(toolCfg.extendRight)
+    : (toolType === "ray");
+
   return {
-    color: hex,
-    opacity: 100,
-    lineWidth: 2,
-    lineStyle: toolType === "hline" ? 2 : 0,
-    fillColor: hex,
-    fillOpacity: drawingHasShadedArea(toolType) ? 18 : 10,
-    textColor: hex,
-    textOpacity: 100,
-    fontSize: toolType === "text" ? 12 : 11,
-    extendLeft: false,
-    extendRight: toolType === "ray",
+    color: fallbackHex,
+    opacity: Number.isFinite(opacityVal) ? opacityVal : 100,
+    lineWidth: Number.isFinite(lineWidthVal) ? lineWidthVal : 2,
+    lineStyle: Number.isFinite(lineStyleVal) ? lineStyleVal : 0,
+    fillColor: fillHex,
+    fillOpacity: Number.isFinite(fillOpacityVal) ? fillOpacityVal : 18,
+    textColor: textHex,
+    textOpacity: Number.isFinite(textOpacityVal) ? textOpacityVal : 100,
+    fontSize: Number.isFinite(fontSizeVal) ? fontSizeVal : 11,
+    extendLeft: extendLeftVal,
+    extendRight: extendRightVal,
   };
 }
 
