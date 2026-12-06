@@ -112,33 +112,87 @@
         <span id="props-title">Drawing Properties</span>
         <button type="button" id="props-close-btn" class="props-icon-btn" title="Close Popover">&times;</button>
       </div>
-      <div class="props-row">
-        <label for="prop-color">Color</label>
-        <input type="color" id="prop-color" value="#2962ff" />
+
+      <div id="props-line-section" class="props-section">
+        <div class="props-section-title">Line</div>
+        <div class="props-row">
+          <label for="prop-color">Color</label>
+          <input type="color" id="prop-color" value="#2962ff" />
+        </div>
+        <div class="props-row">
+          <label for="prop-width">Width</label>
+          <select id="prop-width">
+            <option value="1">1 px</option>
+            <option value="2">2 px</option>
+            <option value="3">3 px</option>
+            <option value="4">4 px</option>
+            <option value="5">5 px</option>
+            <option value="6">6 px</option>
+          </select>
+        </div>
+        <div class="props-row">
+          <label for="prop-line-opacity">Opacity</label>
+          <div class="props-range-wrap">
+            <input type="range" id="prop-line-opacity" min="5" max="100" step="5" value="100" />
+            <span id="prop-line-opacity-val" class="props-range-val">100%</span>
+          </div>
+        </div>
+        <div class="props-row">
+          <label for="prop-style">Style</label>
+          <select id="prop-style">
+            <option value="0">Solid</option>
+            <option value="1">Dotted</option>
+            <option value="2">Dashed</option>
+          </select>
+        </div>
       </div>
-      <div class="props-row">
-        <label for="prop-width">Width</label>
-        <select id="prop-width">
-          <option value="1">1 px</option>
-          <option value="2">2 px</option>
-          <option value="3">3 px</option>
-          <option value="4">4 px</option>
-          <option value="5">5 px</option>
-          <option value="6">6 px</option>
-        </select>
+
+      <div id="props-fill-section" class="props-section hidden">
+        <div class="props-section-title">Shaded Area</div>
+        <div class="props-row">
+          <label for="prop-fill-color">Fill Color</label>
+          <input type="color" id="prop-fill-color" value="#2962ff" />
+        </div>
+        <div class="props-row">
+          <label for="prop-fill-opacity">Opacity</label>
+          <div class="props-range-wrap">
+            <input type="range" id="prop-fill-opacity" min="0" max="100" step="5" value="18" />
+            <span id="prop-fill-opacity-val" class="props-range-val">18%</span>
+          </div>
+        </div>
       </div>
-      <div class="props-row">
-        <label for="prop-style">Style</label>
-        <select id="prop-style">
-          <option value="0">Solid</option>
-          <option value="1">Dotted</option>
-          <option value="2">Dashed</option>
-        </select>
+
+      <div id="props-text-section" class="props-section">
+        <div class="props-section-title">Text / Label</div>
+        <div class="props-row props-row-col">
+          <label for="prop-text">Text</label>
+          <input type="text" id="prop-text" maxlength="120" placeholder="Optional note..." />
+        </div>
+        <div class="props-row">
+          <label for="prop-text-color">Text Color</label>
+          <input type="color" id="prop-text-color" value="#2962ff" />
+        </div>
+        <div class="props-row">
+          <label for="prop-text-opacity">Opacity</label>
+          <div class="props-range-wrap">
+            <input type="range" id="prop-text-opacity" min="5" max="100" step="5" value="100" />
+            <span id="prop-text-opacity-val" class="props-range-val">100%</span>
+          </div>
+        </div>
+        <div class="props-row">
+          <label for="prop-font-size">Font Size</label>
+          <select id="prop-font-size">
+            <option value="10">10 px</option>
+            <option value="11">11 px</option>
+            <option value="12" selected>12 px</option>
+            <option value="14">14 px</option>
+            <option value="16">16 px</option>
+            <option value="18">18 px</option>
+            <option value="22">22 px</option>
+          </select>
+        </div>
       </div>
-      <div class="props-row props-row-col">
-        <label for="prop-text">Text / Label</label>
-        <input type="text" id="prop-text" maxlength="120" placeholder="Optional note..." />
-      </div>
+
       <div class="props-actions">
         <button type="button" id="props-delete-btn" class="props-del-btn">Delete Drawing</button>
       </div>

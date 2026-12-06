@@ -1297,10 +1297,22 @@ const drawClearAllBtn = document.getElementById("draw-clear-all-btn");
 const propsPopover = document.getElementById("drawing-props-popover");
 const propsTitleEl = document.getElementById("props-title");
 const propsCloseBtn = document.getElementById("props-close-btn");
+const propsLineSection = document.getElementById("props-line-section");
+const propsFillSection = document.getElementById("props-fill-section");
+const propsTextSection = document.getElementById("props-text-section");
 const propColorEl = document.getElementById("prop-color");
 const propWidthEl = document.getElementById("prop-width");
+const propLineOpacityEl = document.getElementById("prop-line-opacity");
+const propLineOpacityValEl = document.getElementById("prop-line-opacity-val");
 const propStyleEl = document.getElementById("prop-style");
+const propFillColorEl = document.getElementById("prop-fill-color");
+const propFillOpacityEl = document.getElementById("prop-fill-opacity");
+const propFillOpacityValEl = document.getElementById("prop-fill-opacity-val");
 const propTextEl = document.getElementById("prop-text");
+const propTextColorEl = document.getElementById("prop-text-color");
+const propTextOpacityEl = document.getElementById("prop-text-opacity");
+const propTextOpacityValEl = document.getElementById("prop-text-opacity-val");
+const propFontSizeEl = document.getElementById("prop-font-size");
 const propsDeleteBtn = document.getElementById("props-delete-btn");
 
 const FIB_LEVELS = [
@@ -1334,19 +1346,58 @@ function getSelectedDrawing() {
   return state.drawings.find(d => d.id === state.selectedDrawingId) || null;
 }
 
+function drawingHasShadedArea(drwType) {
+  return drwType === "rect" || drwType === "channel" || drwType === "measure" || drwType === "pricerange";
+}
+
+function drawingSupportsText(drwType) {
+  return drwType === "text";
+}
+
 function syncDrawingPopover() {
   const drw = getSelectedDrawing();
-  if (!drw || drw._ephemeral) {
+  if (!drw) {
     propsPopover.classList.add("hidden");
     return;
   }
   isSyncingPopover = true;
   const st = drw.style || {};
+  const baseHex = (st.color || "#2962ff").toLowerCase();
+  const lineOp = Number(st.opacity ?? 100);
+  const fillHex = (st.fillColor || st.color || "#2962ff").toLowerCase();
+  const fillOp = Number(st.fillOpacity ?? 18);
+  const textHex = (st.textColor || st.color || "#2962ff").toLowerCase();
+  const textOp = Number(st.textOpacity ?? 100);
+  const fontSize = Number(st.fontSize || (drw.type === "text" ? 12 : 11));
+
   propsTitleEl.textContent = TOOL_LABELS[drw.type] || drw.type.toUpperCase();
-  propColorEl.value = (st.color || "#2962ff").toLowerCase();
+  propsLineSection.classList.remove("hidden");
+  propColorEl.value = baseHex;
   propWidthEl.value = String(st.lineWidth || 2);
+  propLineOpacityEl.value = String(lineOp);
+  propLineOpacityValEl.textContent = `${lineOp}%`;
   propStyleEl.value = String(st.lineStyle ?? 0);
+
+  if (drawingHasShadedArea(drw.type)) {
+    propsFillSection.classList.remove("hidden");
+  } else {
+    propsFillSection.classList.add("hidden");
+  }
+  propFillColorEl.value = fillHex;
+  propFillOpacityEl.value = String(fillOp);
+  propFillOpacityValEl.textContent = `${fillOp}%`;
+
+  if (drawingSupportsText(drw.type)) {
+    propsTextSection.classList.remove("hidden");
+  } else {
+    propsTextSection.classList.add("hidden");
+  }
   propTextEl.value = drw.text || "";
+  propTextColorEl.value = textHex;
+  propTextOpacityEl.value = String(textOp);
+  propTextOpacityValEl.textContent = `${textOp}%`;
+  propFontSizeEl.value = String(fontSize);
+
   propsPopover.classList.remove("hidden");
   isSyncingPopover = false;
 }
@@ -1705,14 +1756,17 @@ function drawSingleDrawing(ctx, drawing, canvasWidth, isSelected, isDraft = fals
       ctx.stroke();
 
       ctx.setLineDash([]);
-      const lbl = drawing.text ? `${drawing.text} (${formatPriceNumber(pts[0].price)})` : formatPriceNumber(pts[0].price);
-      ctx.font = "600 11px system-ui, sans-serif";
+      const lbl = formatPriceNumber(pts[0].price);
+      const fs = Number(st.fontSize || 11);
+      const tColor = hexToRgba(st.textColor || st.color || "#2962FF", st.textOpacity ?? 100);
+      ctx.font = `600 ${fs}px system-ui, sans-serif`;
       const tw = ctx.measureText(lbl).width + 10;
+      const bh = Math.max(16, fs + 5);
       const lx = Math.max(8, canvasWidth - tw - 76);
-      const ly = Math.max(14, p0.y - 6);
+      const ly = Math.max(bh + 2, p0.y - 6);
       ctx.fillStyle = state.isLightTheme ? "rgba(255,255,255,0.88)" : "rgba(19,23,34,0.88)";
-      ctx.fillRect(lx, ly - 12, tw, 16);
-      ctx.fillStyle = st.color || "#2962FF";
+      ctx.fillRect(lx, ly - bh + 4, tw, bh);
+      ctx.fillStyle = tColor;
       ctx.fillText(lbl, lx + 5, ly);
     }
   } else if (drawing.type === "text" && pts[0]) {
@@ -1720,12 +1774,15 @@ function drawSingleDrawing(ctx, drawing, canvasWidth, isSelected, isDraft = fals
     if (p0.x !== null && p0.y !== null) {
       ctx.setLineDash([]);
       const txt = drawing.text || "Note";
-      ctx.font = "600 12px system-ui, sans-serif";
+      const fs = Number(st.fontSize || 12);
+      const tColor = hexToRgba(st.textColor || st.color || "#2962FF", st.textOpacity ?? 100);
+      ctx.font = `600 ${fs}px system-ui, sans-serif`;
       const tw = ctx.measureText(txt).width + 12;
+      const boxH = Math.max(20, fs + 8);
       ctx.fillStyle = state.isLightTheme ? "rgba(248,249,253,0.92)" : "rgba(30,34,45,0.92)";
-      ctx.fillRect(p0.x, p0.y - 18, tw, 20);
-      ctx.strokeRect(p0.x, p0.y - 18, tw, 20);
-      ctx.fillStyle = st.color || "#2962FF";
+      ctx.fillRect(p0.x, p0.y - boxH + 2, tw, boxH);
+      ctx.strokeRect(p0.x, p0.y - boxH + 2, tw, boxH);
+      ctx.fillStyle = tColor;
       ctx.fillText(txt, p0.x + 6, p0.y - 4);
     }
   } else if (drawing.type === "brush" && pts.length >= 1) {
@@ -1748,13 +1805,6 @@ function drawSingleDrawing(ctx, drawing, canvasWidth, isSelected, isDraft = fals
       const lastPt = mapped[mapped.length - 1];
       ctx.lineTo(lastPt.x, lastPt.y);
       ctx.stroke();
-    }
-    if (drawing.text && mapped.length > 0) {
-      const endPt = mapped[mapped.length - 1];
-      ctx.setLineDash([]);
-      ctx.font = "600 11px system-ui, sans-serif";
-      ctx.fillStyle = st.color || "#2962FF";
-      ctx.fillText(drawing.text, endPt.x + 6, endPt.y - 6);
     }
   } else if (pts.length >= 2) {
     const p0 = anchorToPixel(pts[0]);
@@ -1940,12 +1990,6 @@ function drawSingleDrawing(ctx, drawing, canvasWidth, isSelected, isDraft = fals
         ctx.fillText(line2, boxX + 8, boxY + 25);
       }
 
-      if (drawing.text && drawing.type !== "hline" && drawing.type !== "text") {
-        ctx.setLineDash([]);
-        ctx.font = "600 11px system-ui, sans-serif";
-        ctx.fillStyle = st.color || "#2962FF";
-        ctx.fillText(drawing.text, p1.x + 6, p1.y - 6);
-      }
     }
   }
 
@@ -2110,13 +2154,26 @@ propsCloseBtn.addEventListener("click", () => {
 async function applyPopoverChangesToSelected(shouldPersist = true) {
   if (isSyncingPopover) return;
   const drw = getSelectedDrawing();
-  if (!drw || drw._ephemeral) return;
+  if (!drw) return;
+
+  const lineOp = Number(propLineOpacityEl.value);
+  const fillOp = Number(propFillOpacityEl.value);
+  const textOp = Number(propTextOpacityEl.value);
+  propLineOpacityValEl.textContent = `${lineOp}%`;
+  propFillOpacityValEl.textContent = `${fillOp}%`;
+  propTextOpacityValEl.textContent = `${textOp}%`;
 
   const nextStyle = {
     ...(drw.style || {}),
     color: (propColorEl.value || "#2962ff").toUpperCase(),
     lineWidth: Number(propWidthEl.value) || 2,
+    opacity: Number.isFinite(lineOp) ? lineOp : 100,
     lineStyle: Number(propStyleEl.value) ?? 0,
+    fillColor: (propFillColorEl.value || propColorEl.value || "#2962ff").toUpperCase(),
+    fillOpacity: Number.isFinite(fillOp) ? fillOp : 18,
+    textColor: (propTextColorEl.value || propColorEl.value || "#2962ff").toUpperCase(),
+    textOpacity: Number.isFinite(textOp) ? textOp : 100,
+    fontSize: Number(propFontSizeEl.value) || 12,
   };
   const nextText = (propTextEl.value || "").trim();
 
@@ -2124,7 +2181,7 @@ async function applyPopoverChangesToSelected(shouldPersist = true) {
   drw.text = nextText;
   renderDrawingsCanvas();
 
-  if (shouldPersist) {
+  if (shouldPersist && !drw._ephemeral) {
     await persistUpdateDrawing(drw.id, {
       style: nextStyle,
       text: nextText,
@@ -2135,9 +2192,20 @@ async function applyPopoverChangesToSelected(shouldPersist = true) {
 propColorEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
 propColorEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
 propWidthEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propLineOpacityEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
+propLineOpacityEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
 propStyleEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propFillColorEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
+propFillColorEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propFillOpacityEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
+propFillOpacityEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
 propTextEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
 propTextEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propTextColorEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
+propTextColorEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propTextOpacityEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
+propTextOpacityEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propFontSizeEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
 
 drawClearAllBtn.addEventListener("click", async () => {
   if (!state.drawings.length) return;
@@ -2152,7 +2220,11 @@ function buildDrawingStyle(toolType) {
     opacity: 100,
     lineWidth: 2,
     lineStyle: toolType === "hline" ? 2 : 0,
-    fillOpacity: toolType === "rect" || toolType === "channel" || toolType === "measure" || toolType === "pricerange" ? 18 : 10,
+    fillColor: hex,
+    fillOpacity: drawingHasShadedArea(toolType) ? 18 : 10,
+    textColor: hex,
+    textOpacity: 100,
+    fontSize: toolType === "text" ? 12 : 11,
     extendLeft: false,
     extendRight: toolType === "ray",
   };
@@ -2362,6 +2434,12 @@ drawingCanvas.addEventListener("pointermove", (e) => {
     }
     const idx = state.draftDrawing.stepIndex || 1;
     state.draftDrawing.points[idx] = anchor;
+    if (state.draftDrawing.requiredPoints === 3 && idx === 1) {
+      state.draftDrawing.points[2] = {
+        time: anchor.time,
+        price: Number((anchor.price * 0.98).toFixed(4)),
+      };
+    }
     renderDrawingsCanvas();
     return;
   }
@@ -2395,6 +2473,8 @@ drawingCanvas.addEventListener("pointerup", async (e) => {
   if (state.draftDrawing) {
     const { x, y } = getWrapperPointerPos(e);
     const anchor = pixelToAnchor(x, y);
+    const idx = state.draftDrawing.stepIndex || 1;
+
     if (state.draftDrawing.type === "brush") {
       const pts = state.draftDrawing.points;
       const prev = pts[pts.length - 1];
@@ -2405,11 +2485,16 @@ drawingCanvas.addEventListener("pointerup", async (e) => {
         pts.push(anchor);
       }
     } else {
-      const idx = state.draftDrawing.stepIndex || 1;
       state.draftDrawing.points[idx] = anchor;
     }
 
     if (state.draftDrawing.requiredPoints === 3 && idx === 1) {
+      const p0 = state.draftDrawing.points[0];
+      const movedFromStart = !p0 || p0.time !== anchor.time || Math.abs(Number(p0.price) - Number(anchor.price)) > 1e-6;
+      if (!movedFromStart) {
+        renderDrawingsCanvas();
+        return;
+      }
       state.draftDrawing.stepIndex = 2;
       state.draftDrawing.points[2] = {
         time: anchor.time,

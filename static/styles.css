@@ -162,7 +162,7 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   position: absolute;
   top: 10px;
   right: 84px;
-  width: 224px;
+  width: 244px;
   background: var(--bg-panel);
   border: 1px solid var(--border-strong);
   border-radius: 6px;
@@ -171,8 +171,46 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
   font-size: 12px;
+}
+.props-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(120, 123, 134, 0.25);
+}
+.props-section:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+.props-section.hidden {
+  display: none;
+}
+.props-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: var(--text-muted);
+}
+.props-range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 126px;
+}
+.props-range-wrap input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.props-range-val {
+  min-width: 34px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-muted);
 }
 .drawing-props-popover.hidden {
   display: none;
