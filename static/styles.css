@@ -58,10 +58,190 @@ button.active { background: var(--accent); border-color: var(--accent); color: #
 .search-item { padding: 8px 10px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); }
 .search-item:hover { background: var(--bg-row); }
 
-/* 3-Column Layout: Chart | Watchlist | Python Indicators */
+/* 4-Column Layout: Left Drawing Toolbar | Chart | Watchlist | Python Indicators */
 .main-container { display: flex; flex: 1; overflow: hidden; }
+
+#drawing-toolbar {
+  width: 54px;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border);
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  overflow-y: auto;
+  user-select: none;
+  flex-shrink: 0;
+}
+#drawing-toolbar.hidden { display: none; }
+
+.draw-tool-btn,
+.draw-action-btn {
+  width: 44px;
+  min-height: 38px;
+  padding: 3px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border-radius: 4px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-main);
+}
+.draw-tool-btn:hover,
+.draw-action-btn:hover {
+  background: var(--bg-row);
+  border-color: var(--border-strong);
+}
+.draw-tool-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.draw-action-btn.danger:hover {
+  color: #ef5350;
+  border-color: #ef5350;
+  background: rgba(239, 83, 80, 0.14);
+}
+.draw-icon {
+  font-size: 13px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+.draw-lbl {
+  font-size: 9px;
+  line-height: 1.1;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+.draw-divider {
+  width: 34px;
+  height: 1px;
+  background: var(--border-strong);
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+#draw-color-picker {
+  width: 32px;
+  height: 24px;
+  padding: 1px;
+  border-radius: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
 #charts-wrapper { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
 #main-chart { flex: 1; width: 100%; height: 100%; }
+
+#drawing-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 12;
+  pointer-events: none;
+}
+#drawing-canvas.drawing-active {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+#drawing-canvas.select-hover {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#drawing-canvas.dragging-active {
+  pointer-events: auto;
+  cursor: grabbing;
+}
+
+/* Selected Drawing Properties Popover */
+.drawing-props-popover {
+  position: absolute;
+  top: 10px;
+  right: 84px;
+  width: 224px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: 8px 10px;
+  z-index: 20;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+}
+.drawing-props-popover.hidden {
+  display: none;
+}
+.props-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--text-bright);
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--border-strong);
+}
+.props-icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-sub);
+  font-size: 15px;
+  line-height: 1;
+  padding: 0 4px;
+}
+.props-icon-btn:hover {
+  color: var(--text-bright);
+}
+.props-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.props-row-col {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.props-row input[type="color"] {
+  width: 44px;
+  height: 22px;
+  padding: 1px;
+  cursor: pointer;
+}
+.props-row select,
+.props-row input[type="text"] {
+  width: 118px;
+  padding: 3px 6px;
+  font-size: 11px;
+}
+.props-row-col input[type="text"] {
+  width: 100%;
+}
+.props-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border-strong);
+}
+.props-del-btn {
+  width: 100%;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: #ef5350;
+  border-color: rgba(239, 83, 80, 0.45);
+  background: rgba(239, 83, 80, 0.08);
+}
+.props-del-btn:hover {
+  background: rgba(239, 83, 80, 0.2);
+  border-color: #ef5350;
+}
 
 /* Top-left stock title + eye toggle + crosshair OHLCV/indicator readout on chart panel */
 #stock-title-overlay {

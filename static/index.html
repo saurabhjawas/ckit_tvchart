@@ -29,6 +29,7 @@
     <button id="toggle-theme-btn" title="Switch between Dark and Light theme">Light Theme</button>
   </div>
   <div class="panel-toggles">
+    <button id="toggle-drawings-btn" class="active" title="Show or hide Left Drawing Toolbar">Drawings</button>
     <button id="toggle-watchlist-btn" class="active" title="Show or hide Watchlist panel">Watchlist</button>
     <button id="toggle-indicators-btn" class="active" title="Show or hide Indicator config panel">Indicators</button>
   </div>
@@ -36,8 +37,105 @@
 </header>
 
 <div class="main-container">
+  <!-- Left Drawing Toolbar -->
+  <nav id="drawing-toolbar" aria-label="Drawing Tools">
+    <button type="button" class="draw-tool-btn active" data-tool="select" title="Select / Move / Edit (Esc)">
+      <span class="draw-icon">&#8598;</span>
+      <span class="draw-lbl">Select</span>
+    </button>
+    <div class="draw-divider"></div>
+    <button type="button" class="draw-tool-btn" data-tool="hline" title="Horizontal Line (1 click on price)">
+      <span class="draw-icon">&#9473;</span>
+      <span class="draw-lbl">H-Line</span>
+    </button>
+    <button type="button" class="draw-tool-btn" data-tool="trendline" title="Trendline (2 points)">
+      <span class="draw-icon">&#9585;</span>
+      <span class="draw-lbl">Trend</span>
+    </button>
+    <button type="button" class="draw-tool-btn" data-tool="ray" title="Ray (2 points, extends right)">
+      <span class="draw-icon">&#8594;</span>
+      <span class="draw-lbl">Ray</span>
+    </button>
+    <button type="button" class="draw-tool-btn" data-tool="segment" title="Line Segment (2 points)">
+      <span class="draw-icon">&#9472;</span>
+      <span class="draw-lbl">Segment</span>
+    </button>
+    <div class="draw-divider"></div>
+    <button type="button" class="draw-tool-btn" data-tool="rect" title="Rectangle Zone (2 diagonal corners)">
+      <span class="draw-icon">&#9645;</span>
+      <span class="draw-lbl">Box</span>
+    </button>
+    <button type="button" class="draw-tool-btn" data-tool="fib" title="Fibonacci Retracement (2 swing points)">
+      <span class="draw-icon">Fib</span>
+      <span class="draw-lbl">Fib</span>
+    </button>
+    <button type="button" class="draw-tool-btn" data-tool="channel" title="Parallel Channel (2 base points + channel width point)">
+      <span class="draw-icon">&#11021;</span>
+      <span class="draw-lbl">Channel</span>
+    </button>
+    <div class="draw-divider"></div>
+    <button type="button" class="draw-tool-btn" data-tool="measure" title="Measure Price %, Points &amp; Bars (2 points)">
+      <span class="draw-icon">&#9878;</span>
+      <span class="draw-lbl">Measure</span>
+    </button>
+    <button type="button" class="draw-tool-btn" data-tool="text" title="Text Callout Note (1 click)">
+      <span class="draw-icon">T</span>
+      <span class="draw-lbl">Text</span>
+    </button>
+    <div class="draw-divider"></div>
+    <input type="color" id="draw-color-picker" value="#2962ff" title="Active Drawing Color" />
+    <button type="button" id="draw-delete-selected-btn" class="draw-action-btn" title="Delete Selected Drawing (Del)">
+      <span class="draw-icon">&#9003;</span>
+      <span class="draw-lbl">Del</span>
+    </button>
+    <button type="button" id="draw-clear-all-btn" class="draw-action-btn danger" title="Clear All Drawings for Symbol">
+      <span class="draw-icon">&#128465;</span>
+      <span class="draw-lbl">Clear</span>
+    </button>
+  </nav>
+
   <div id="charts-wrapper">
     <div id="main-chart"></div>
+    <canvas id="drawing-canvas"></canvas>
+
+    <!-- Selected Drawing Properties Popover -->
+    <div id="drawing-props-popover" class="drawing-props-popover hidden" role="dialog" aria-label="Drawing Properties">
+      <div class="props-header">
+        <span id="props-title">Drawing Properties</span>
+        <button type="button" id="props-close-btn" class="props-icon-btn" title="Close Popover">&times;</button>
+      </div>
+      <div class="props-row">
+        <label for="prop-color">Color</label>
+        <input type="color" id="prop-color" value="#2962ff" />
+      </div>
+      <div class="props-row">
+        <label for="prop-width">Width</label>
+        <select id="prop-width">
+          <option value="1">1 px</option>
+          <option value="2">2 px</option>
+          <option value="3">3 px</option>
+          <option value="4">4 px</option>
+          <option value="5">5 px</option>
+          <option value="6">6 px</option>
+        </select>
+      </div>
+      <div class="props-row">
+        <label for="prop-style">Style</label>
+        <select id="prop-style">
+          <option value="0">Solid</option>
+          <option value="1">Dotted</option>
+          <option value="2">Dashed</option>
+        </select>
+      </div>
+      <div class="props-row props-row-col">
+        <label for="prop-text">Text / Label</label>
+        <input type="text" id="prop-text" maxlength="120" placeholder="Optional note..." />
+      </div>
+      <div class="props-actions">
+        <button type="button" id="props-delete-btn" class="props-del-btn">Delete Drawing</button>
+      </div>
+    </div>
+
     <div id="stock-title-overlay">
       <div class="stock-title-row">
         <span id="stock-full-name">RELIANCE</span>

@@ -19,6 +19,8 @@ const state = {
   showPriceIndicatorLabels: false,
   showGridlines: true,
   isLightTheme: false,
+  latestCandles: [],
+  candleIndexByTime: {},
   latestVolumes: [],
   volumeByTime: {},
   currentVolType: null,
@@ -30,6 +32,13 @@ const state = {
   symbolNameCache: {},
   lastCrosshairParam: null,
   latestBarSnapshot: null,
+  // Drawing state
+  drawings: [],
+  selectedDrawingId: null,
+  activeTool: "select",
+  draftDrawing: null,
+  dragState: null,
+  hoverDrawingId: null,
 };
 
 let seriesMarkersPlugin = null;
@@ -87,8 +96,10 @@ async function resolveStockFullName(symbol, fallbackName = null) {
 }
 
 // --- Header Panel & Chart Scale Controls ---
+const drawingToolbar = document.getElementById("drawing-toolbar");
 const watchlistPanel = document.getElementById("watchlist-panel");
 const indicatorsPanel = document.getElementById("indicators-panel");
+const toggleDrawingsBtn = document.getElementById("toggle-drawings-btn");
 const toggleWatchlistBtn = document.getElementById("toggle-watchlist-btn");
 const toggleIndicatorsBtn = document.getElementById("toggle-indicators-btn");
 const toggleClosedSessionsBtn = document.getElementById("toggle-closed-sessions-btn");
@@ -101,8 +112,18 @@ const toggleThemeBtn = document.getElementById("toggle-theme-btn");
 
 function resizeMainChart() {
   mainChart.resize(mainContainer.clientWidth, mainContainer.clientHeight);
+  resizeDrawingCanvas();
   positionPaneBadges();
 }
+
+toggleDrawingsBtn.addEventListener("click", () => {
+  const isHidden = drawingToolbar.classList.toggle("hidden");
+  toggleDrawingsBtn.classList.toggle("active", !isHidden);
+  if (isHidden) {
+    setActiveTool("select");
+  }
+  resizeMainChart();
+});
 
 toggleWatchlistBtn.addEventListener("click", () => {
   const isHidden = watchlistPanel.classList.toggle("hidden");
@@ -190,6 +211,11 @@ function applyPreIndicatorConfig() {
 
   if (typeof chartCfg.stock_name_visible === "boolean") {
     state.isStockNameVisible = chartCfg.stock_name_visible;
+  }
+
+  if (typeof panelsCfg.drawings_visible === "boolean") {
+    drawingToolbar.classList.toggle("hidden", !panelsCfg.drawings_visible);
+    toggleDrawingsBtn.classList.toggle("active", panelsCfg.drawings_visible);
   }
 
   if (typeof panelsCfg.watchlist_visible === "boolean") {
@@ -292,7 +318,7 @@ function renderWatchlistsUI() {
             <option value="D" ${flg === "D" ? "selected" : ""}>D</option>
             <option value="E" ${flg === "E" ? "selected" : ""}>E</option>
           </select>
-          <button class="wl-remove-btn" data-sym="${safeSym}" title="Remove from watchlist">✕</button>
+          <button class="wl-remove-btn" data-sym="${safeSym}" title="Remove from watchlist">&#10005;</button>
         </div>`;
     })
     .join("");
@@ -434,7 +460,7 @@ wlAddInput.addEventListener("input", () => {
         const safeSym = escapeHtml(item.symbol);
         const safeName = escapeHtml(item.name);
         return `<div class="search-item" data-sym="${safeSym}">
-          <strong>${safeSym}</strong> — <span style="color:var(--text-muted)">${safeName}</span>
+          <strong>${safeSym}</strong> &mdash; <span style="color:var(--text-muted)">${safeName}</span>
         </div>`;
       })
       .join("");
@@ -497,10 +523,10 @@ document.getElementById("wl-stocks-list").addEventListener("change", async (e) =
 
 // --- Styling & Chart Logic ---
 function hexToRgba(hex, opacityPct) {
-  const clean = hex.replace("#", "");
-  const r = parseInt(clean.substring(0, 2), 16);
-  const g = parseInt(clean.substring(2, 4), 16);
-  const b = parseInt(clean.substring(4, 6), 16);
+  const clean = (hex || "#2962FF").replace("#", "");
+  const r = parseInt(clean.substring(0, 2), 16) || 41;
+  const g = parseInt(clean.substring(2, 4), 16) || 98;
+  const b = parseInt(clean.substring(4, 6), 16) || 255;
   const a = Math.max(0, Math.min(1, Number(opacityPct) / 100));
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
@@ -624,6 +650,7 @@ function applyGridAndThemeToChart() {
       }
     });
   }
+  renderDrawingsCanvas();
 }
 
 toggleGridBtn.addEventListener("click", () => {
@@ -694,7 +721,10 @@ function resetChartView() {
       }
     });
   }
-  requestAnimationFrame(positionPaneBadges);
+  requestAnimationFrame(() => {
+    positionPaneBadges();
+    renderDrawingsCanvas();
+  });
 }
 
 toggleLogBtn.addEventListener("click", () => {
@@ -1256,24 +1286,1071 @@ function renderCrosshairReadout(param) {
   applyLegendHtmlToDom(overlayHtml, subPaneItemsMap);
 }
 
+// --- Left-Side Drawing Toolbar, Canvas Engine, Popover & Backend Persistence ---
+const chartsWrapperEl = document.getElementById("charts-wrapper");
+const drawingCanvas = document.getElementById("drawing-canvas");
+const drawingCtx = drawingCanvas.getContext("2d");
+const drawColorPicker = document.getElementById("draw-color-picker");
+const drawDeleteSelectedBtn = document.getElementById("draw-delete-selected-btn");
+const drawClearAllBtn = document.getElementById("draw-clear-all-btn");
+
+const propsPopover = document.getElementById("drawing-props-popover");
+const propsTitleEl = document.getElementById("props-title");
+const propsCloseBtn = document.getElementById("props-close-btn");
+const propColorEl = document.getElementById("prop-color");
+const propWidthEl = document.getElementById("prop-width");
+const propStyleEl = document.getElementById("prop-style");
+const propTextEl = document.getElementById("prop-text");
+const propsDeleteBtn = document.getElementById("props-delete-btn");
+
+const FIB_LEVELS = [
+  { ratio: 0.0, label: "0.0%" },
+  { ratio: 0.236, label: "23.6%" },
+  { ratio: 0.382, label: "38.2%" },
+  { ratio: 0.5, label: "50.0%" },
+  { ratio: 0.618, label: "61.8%" },
+  { ratio: 0.786, label: "78.6%" },
+  { ratio: 1.0, label: "100.0%" },
+];
+
+const TOOL_LABELS = {
+  hline: "Horizontal Line",
+  trendline: "Trendline",
+  ray: "Ray",
+  segment: "Segment",
+  rect: "Rectangle Box",
+  fib: "Fibonacci Retracement",
+  channel: "Parallel Channel",
+  measure: "Measure",
+  text: "Text Note",
+};
+
+let isSyncingPopover = false;
+
+function getSelectedDrawing() {
+  if (!state.selectedDrawingId) return null;
+  return state.drawings.find(d => d.id === state.selectedDrawingId) || null;
+}
+
+function syncDrawingPopover() {
+  const drw = getSelectedDrawing();
+  if (!drw || drw._ephemeral) {
+    propsPopover.classList.add("hidden");
+    return;
+  }
+  isSyncingPopover = true;
+  const st = drw.style || {};
+  propsTitleEl.textContent = TOOL_LABELS[drw.type] || drw.type.toUpperCase();
+  propColorEl.value = (st.color || "#2962ff").toLowerCase();
+  propWidthEl.value = String(st.lineWidth || 2);
+  propStyleEl.value = String(st.lineStyle ?? 0);
+  propTextEl.value = drw.text || "";
+  propsPopover.classList.remove("hidden");
+  isSyncingPopover = false;
+}
+
+function selectDrawingById(drawingId) {
+  state.selectedDrawingId = drawingId || null;
+  syncDrawingPopover();
+  updateChartInteractionLock();
+  renderDrawingsCanvas();
+}
+
+function resizeDrawingCanvas() {
+  const rect = chartsWrapperEl.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+  const dpr = window.devicePixelRatio || 1;
+  drawingCanvas.width = Math.round(w * dpr);
+  drawingCanvas.height = Math.round(h * dpr);
+  drawingCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  renderDrawingsCanvas();
+}
+
+// Keep chart pan/scroll/zoom completely free unless actively creating a drawing or dragging an existing drawing
+function updateChartInteractionLock() {
+  const isCreatingDrawing = state.activeTool !== "select";
+  const isDraggingDrawing = Boolean(state.dragState);
+  const lockChartForDrawing = isCreatingDrawing || isDraggingDrawing;
+
+  mainChart.applyOptions({
+    handleScroll: !lockChartForDrawing,
+    handleScale: !lockChartForDrawing,
+  });
+
+  drawingCanvas.classList.remove("drawing-active", "select-hover", "dragging-active");
+  if (isDraggingDrawing) {
+    drawingCanvas.classList.add("dragging-active");
+  } else if (isCreatingDrawing) {
+    drawingCanvas.classList.add("drawing-active");
+  } else if (state.hoverDrawingId) {
+    drawingCanvas.classList.add("select-hover");
+  }
+}
+
+function setActiveTool(toolName) {
+  state.activeTool = toolName || "select";
+  state.draftDrawing = null;
+  document.querySelectorAll(".draw-tool-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tool === state.activeTool);
+  });
+  updateChartInteractionLock();
+  renderDrawingsCanvas();
+}
+
+document.querySelectorAll(".draw-tool-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    setActiveTool(btn.dataset.tool || "select");
+  });
+});
+
+function snapTimeToBar(rawTime) {
+  if (!state.latestCandles.length) return rawTime || null;
+  if (rawTime && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, rawTime)) {
+    return rawTime;
+  }
+  return state.latestCandles[state.latestCandles.length - 1].time;
+}
+
+function pixelToAnchor(px, py) {
+  const timeScale = mainChart.timeScale();
+  let timeStr = null;
+
+  if (typeof timeScale.coordinateToTime === "function") {
+    const tVal = timeScale.coordinateToTime(px);
+    timeStr = formatCrosshairTime(tVal);
+  }
+  if (!timeStr && state.latestCandles.length) {
+    const bars = state.latestCandles;
+    let bestIdx = bars.length - 1;
+    let bestDist = Infinity;
+    for (let i = 0; i < bars.length; i++) {
+      const cx = timeScale.timeToCoordinate(bars[i].time);
+      if (cx !== null && cx !== undefined) {
+        const dist = Math.abs(cx - px);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      }
+    }
+    timeStr = bars[bestIdx].time;
+  }
+
+  let rawPrice = null;
+  if (typeof candleSeries.coordinateToPrice === "function") {
+    rawPrice = candleSeries.coordinateToPrice(py);
+  }
+  if (rawPrice === null || rawPrice === undefined || !Number.isFinite(Number(rawPrice))) {
+    const fallbackClose = state.latestCandles.length
+      ? state.latestCandles[state.latestCandles.length - 1].close
+      : 100;
+    rawPrice = fallbackClose;
+  }
+
+  return {
+    time: snapTimeToBar(timeStr),
+    price: Number(Number(rawPrice).toFixed(4)),
+  };
+}
+
+function anchorToPixel(pt) {
+  if (!pt) return null;
+  const timeScale = mainChart.timeScale();
+  const x = pt.time ? timeScale.timeToCoordinate(pt.time) : null;
+  const y = pt.price !== undefined && pt.price !== null && typeof candleSeries.priceToCoordinate === "function"
+    ? candleSeries.priceToCoordinate(Number(pt.price))
+    : null;
+  return {
+    x: Number.isFinite(Number(x)) ? Number(x) : null,
+    y: Number.isFinite(Number(y)) ? Number(y) : null,
+  };
+}
+
+function applyLineDash(ctx, lineStyle) {
+  if (Number(lineStyle) === 1) {
+    ctx.setLineDash([2, 4]);
+  } else if (Number(lineStyle) === 2) {
+    ctx.setLineDash([7, 5]);
+  } else {
+    ctx.setLineDash([]);
+  }
+}
+
+function computeRayEndPoint(x1, y1, x2, y2, width) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) {
+    return { x: width, y: y1 };
+  }
+  if (dx >= 0) {
+    const t = (width - x1) / (dx || 1e-6);
+    return { x: width, y: y1 + dy * Math.max(0, t) };
+  }
+  const t = (0 - x1) / (dx || -1e-6);
+  return { x: 0, y: y1 + dy * Math.max(0, t) };
+}
+
+function computeExtendedSegmentCoords(x1, y1, x2, y2, width, extendLeft, extendRight) {
+  let sx = x1;
+  let sy = y1;
+  let ex = x2;
+  let ey = y2;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+
+  if (Math.abs(dx) > 1e-6 || Math.abs(dy) > 1e-6) {
+    if (extendLeft) {
+      const slope = dy / (dx || 1e-6);
+      sx = 0;
+      sy = y1 + slope * (0 - x1);
+    }
+    if (extendRight) {
+      const slope = dy / (dx || 1e-6);
+      ex = width;
+      ey = y1 + slope * (width - x1);
+    }
+  }
+  return { sx, sy, ex, ey };
+}
+
+function getDrawingHandles(drawing, canvasWidth) {
+  const pts = drawing.points || [];
+  if (drawing.type === "hline" && pts[0]) {
+    const p0 = anchorToPixel(pts[0]);
+    if (p0.y === null) return [];
+    return [{ idx: 0, x: Math.min(canvasWidth - 28, Math.max(40, canvasWidth * 0.5)), y: p0.y }];
+  }
+  if (drawing.type === "text" && pts[0]) {
+    const p0 = anchorToPixel(pts[0]);
+    if (p0.x === null || p0.y === null) return [];
+    return [{ idx: 0, x: p0.x, y: p0.y }];
+  }
+  const handles = [];
+  for (let i = 0; i < Math.min(pts.length, 3); i++) {
+    const p = anchorToPixel(pts[i]);
+    if (p.x !== null && p.y !== null) {
+      handles.push({ idx: i, x: p.x, y: p.y });
+    }
+  }
+  return handles;
+}
+
+function distToSegmentSq(px, py, x1, y1, x2, y2) {
+  const vx = x2 - x1;
+  const vy = y2 - y1;
+  const wx = px - x1;
+  const wy = py - y1;
+  const lenSq = vx * vx + vy * vy;
+  let t = lenSq > 0 ? (wx * vx + wy * vy) / lenSq : 0;
+  t = Math.max(0, Math.min(1, t));
+  const projX = x1 + t * vx;
+  const projY = y1 + t * vy;
+  const dx = px - projX;
+  const dy = py - projY;
+  return dx * dx + dy * dy;
+}
+
+function hitTestDrawing(drawing, px, py, canvasWidth) {
+  if (!drawing || drawing.visible === false) return null;
+  const handles = getDrawingHandles(drawing, canvasWidth);
+  for (const h of handles) {
+    const dx = px - h.x;
+    const dy = py - h.y;
+    if (dx * dx + dy * dy <= 64) {
+      return { hit: true, handleIdx: h.idx };
+    }
+  }
+
+  const pts = drawing.points || [];
+  const st = drawing.style || {};
+  const tolSq = 49; // 7px hit tolerance
+
+  if (drawing.type === "hline" && pts[0]) {
+    const p0 = anchorToPixel(pts[0]);
+    if (p0.y !== null && Math.abs(py - p0.y) <= 7) {
+      return { hit: true, handleIdx: null };
+    }
+    return null;
+  }
+
+  if (drawing.type === "text" && pts[0]) {
+    const p0 = anchorToPixel(pts[0]);
+    if (p0.x !== null && p0.y !== null) {
+      if (px >= p0.x - 8 && px <= p0.x + 160 && py >= p0.y - 24 && py <= p0.y + 10) {
+        return { hit: true, handleIdx: null };
+      }
+    }
+    return null;
+  }
+
+  if (pts.length >= 2) {
+    const p0 = anchorToPixel(pts[0]);
+    const p1 = anchorToPixel(pts[1]);
+    if (p0.x === null || p0.y === null || p1.x === null || p1.y === null) return null;
+
+    if (drawing.type === "segment") {
+      if (distToSegmentSq(px, py, p0.x, p0.y, p1.x, p1.y) <= tolSq) {
+        return { hit: true, handleIdx: null };
+      }
+    } else if (drawing.type === "trendline") {
+      const ext = computeExtendedSegmentCoords(
+        p0.x, p0.y, p1.x, p1.y, canvasWidth, Boolean(st.extendLeft), Boolean(st.extendRight)
+      );
+      if (distToSegmentSq(px, py, ext.sx, ext.sy, ext.ex, ext.ey) <= tolSq) {
+        return { hit: true, handleIdx: null };
+      }
+    } else if (drawing.type === "ray") {
+      const endPt = computeRayEndPoint(p0.x, p0.y, p1.x, p1.y, canvasWidth);
+      if (distToSegmentSq(px, py, p0.x, p0.y, endPt.x, endPt.y) <= tolSq) {
+        return { hit: true, handleIdx: null };
+      }
+    } else if (drawing.type === "rect" || drawing.type === "measure") {
+      const left = Math.min(p0.x, p1.x);
+      const right = Math.max(p0.x, p1.x);
+      const top = Math.min(p0.y, p1.y);
+      const bottom = Math.max(p0.y, p1.y);
+      if (px >= left - 7 && px <= right + 7 && py >= top - 7 && py <= bottom + 7) {
+        return { hit: true, handleIdx: null };
+      }
+    } else if (drawing.type === "fib") {
+      const left = Math.min(p0.x, p1.x);
+      const right = Math.max(canvasWidth, Math.max(p0.x, p1.x));
+      if (px >= left - 7 && px <= right) {
+        for (const lvl of FIB_LEVELS) {
+          const ly = p0.y + (p1.y - p0.y) * lvl.ratio;
+          if (Math.abs(py - ly) <= 7) {
+            return { hit: true, handleIdx: null };
+          }
+        }
+      }
+    } else if (drawing.type === "channel") {
+      const p2 = pts[2] ? anchorToPixel(pts[2]) : null;
+      const offX = p2 && p2.x !== null ? p2.x - p0.x : 0;
+      const offY = p2 && p2.y !== null ? p2.y - p0.y : 40;
+      if (
+        distToSegmentSq(px, py, p0.x, p0.y, p1.x, p1.y) <= tolSq ||
+        distToSegmentSq(px, py, p0.x + offX, p0.y + offY, p1.x + offX, p1.y + offY) <= tolSq
+      ) {
+        return { hit: true, handleIdx: null };
+      }
+    }
+  }
+
+  return null;
+}
+
+function findDrawingAtPoint(px, py, canvasWidth) {
+  const visibleDrawings = state.drawings.filter(d => {
+    if (d.visible === false) return false;
+    if (!d.timeframe) return true;
+    return d.timeframe === state.currentTF;
+  });
+
+  for (let i = visibleDrawings.length - 1; i >= 0; i--) {
+    const drw = visibleDrawings[i];
+    const hitRes = hitTestDrawing(drw, px, py, canvasWidth);
+    if (hitRes && hitRes.hit) {
+      return { drawing: drw, handleIdx: hitRes.handleIdx };
+    }
+  }
+  return null;
+}
+
+function drawSingleDrawing(ctx, drawing, canvasWidth, isSelected, isDraft = false) {
+  if (!drawing || drawing.visible === false) return;
+  const st = drawing.style || {};
+  const strokeColor = hexToRgba(st.color || "#2962FF", st.opacity ?? 100);
+  const fillColor = hexToRgba(st.color || "#2962FF", st.fillOpacity ?? 15);
+  const lineWidth = Number(st.lineWidth || 2) + (isSelected ? 1 : 0);
+  const pts = drawing.points || [];
+
+  ctx.save();
+  ctx.strokeStyle = strokeColor;
+  ctx.fillStyle = fillColor;
+  ctx.lineWidth = lineWidth;
+  applyLineDash(ctx, st.lineStyle ?? 0);
+
+  if (drawing.type === "hline" && pts[0]) {
+    const p0 = anchorToPixel(pts[0]);
+    if (p0.y !== null) {
+      ctx.beginPath();
+      ctx.moveTo(0, p0.y);
+      ctx.lineTo(canvasWidth, p0.y);
+      ctx.stroke();
+
+      ctx.setLineDash([]);
+      const lbl = drawing.text ? `${drawing.text} (${formatPriceNumber(pts[0].price)})` : formatPriceNumber(pts[0].price);
+      ctx.font = "600 11px system-ui, sans-serif";
+      const tw = ctx.measureText(lbl).width + 10;
+      const lx = Math.max(8, canvasWidth - tw - 76);
+      const ly = Math.max(14, p0.y - 6);
+      ctx.fillStyle = state.isLightTheme ? "rgba(255,255,255,0.88)" : "rgba(19,23,34,0.88)";
+      ctx.fillRect(lx, ly - 12, tw, 16);
+      ctx.fillStyle = st.color || "#2962FF";
+      ctx.fillText(lbl, lx + 5, ly);
+    }
+  } else if (drawing.type === "text" && pts[0]) {
+    const p0 = anchorToPixel(pts[0]);
+    if (p0.x !== null && p0.y !== null) {
+      ctx.setLineDash([]);
+      const txt = drawing.text || "Note";
+      ctx.font = "600 12px system-ui, sans-serif";
+      const tw = ctx.measureText(txt).width + 12;
+      ctx.fillStyle = state.isLightTheme ? "rgba(248,249,253,0.92)" : "rgba(30,34,45,0.92)";
+      ctx.fillRect(p0.x, p0.y - 18, tw, 20);
+      ctx.strokeRect(p0.x, p0.y - 18, tw, 20);
+      ctx.fillStyle = st.color || "#2962FF";
+      ctx.fillText(txt, p0.x + 6, p0.y - 4);
+    }
+  } else if (pts.length >= 2) {
+    const p0 = anchorToPixel(pts[0]);
+    const p1 = anchorToPixel(pts[1]);
+    if (p0.x !== null && p0.y !== null && p1.x !== null && p1.y !== null) {
+      if (drawing.type === "segment") {
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+      } else if (drawing.type === "trendline") {
+        const ext = computeExtendedSegmentCoords(
+          p0.x, p0.y, p1.x, p1.y, canvasWidth, Boolean(st.extendLeft), Boolean(st.extendRight)
+        );
+        ctx.beginPath();
+        ctx.moveTo(ext.sx, ext.sy);
+        ctx.lineTo(ext.ex, ext.ey);
+        ctx.stroke();
+      } else if (drawing.type === "ray") {
+        const endPt = computeRayEndPoint(p0.x, p0.y, p1.x, p1.y, canvasWidth);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(endPt.x, endPt.y);
+        ctx.stroke();
+      } else if (drawing.type === "rect") {
+        const x = Math.min(p0.x, p1.x);
+        const y = Math.min(p0.y, p1.y);
+        const w = Math.abs(p1.x - p0.x);
+        const h = Math.abs(p1.y - p0.y);
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+      } else if (drawing.type === "fib") {
+        const startX = Math.min(p0.x, p1.x);
+        const endX = Math.max(p0.x, p1.x, startX + 120);
+        const rightEdge = Math.min(canvasWidth - 68, Math.max(endX, startX + 160));
+        ctx.font = "600 10px system-ui, sans-serif";
+        FIB_LEVELS.forEach(lvl => {
+          const ly = p0.y + (p1.y - p0.y) * lvl.ratio;
+          const levelPrice = Number(pts[0].price) + (Number(pts[1].price) - Number(pts[0].price)) * lvl.ratio;
+          ctx.beginPath();
+          ctx.moveTo(startX, ly);
+          ctx.lineTo(rightEdge, ly);
+          ctx.stroke();
+          ctx.fillStyle = st.color || "#2962FF";
+          ctx.fillText(`${lvl.label} (${formatPriceNumber(levelPrice)})`, startX + 4, ly - 3);
+        });
+      } else if (drawing.type === "channel") {
+        const p2 = pts[2] ? anchorToPixel(pts[2]) : null;
+        const offX = p2 && p2.x !== null ? p2.x - p0.x : 0;
+        const offY = p2 && p2.y !== null ? p2.y - p0.y : 45;
+        const c0x = p0.x + offX;
+        const c0y = p0.y + offY;
+        const c1x = p1.x + offX;
+        const c1y = p1.y + offY;
+
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(c1x, c1y);
+        ctx.lineTo(c0x, c0y);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(c0x, c0y);
+        ctx.lineTo(c1x, c1y);
+        ctx.stroke();
+
+        ctx.save();
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo((p0.x + c0x) * 0.5, (p0.y + c0y) * 0.5);
+        ctx.lineTo((p1.x + c1x) * 0.5, (p1.y + c1y) * 0.5);
+        ctx.stroke();
+        ctx.restore();
+      } else if (drawing.type === "measure") {
+        const x = Math.min(p0.x, p1.x);
+        const y = Math.min(p0.y, p1.y);
+        const w = Math.abs(p1.x - p0.x);
+        const h = Math.abs(p1.y - p0.y);
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeRect(x, y, w, h);
+
+        const price0 = Number(pts[0].price);
+        const price1 = Number(pts[1].price);
+        const diffPts = price1 - price0;
+        const diffPct = price0 !== 0 ? (diffPts / price0) * 100 : 0;
+        const idx0 = pts[0].time && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, pts[0].time)
+          ? state.candleIndexByTime[pts[0].time]
+          : null;
+        const idx1 = pts[1].time && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, pts[1].time)
+          ? state.candleIndexByTime[pts[1].time]
+          : null;
+        const barsCount = idx0 !== null && idx1 !== null ? Math.abs(idx1 - idx0) : 0;
+        const sign = diffPts >= 0 ? "+" : "";
+        const summary = `${sign}${diffPts.toFixed(2)} (${sign}${diffPct.toFixed(2)}%) | ${barsCount} bars`;
+
+        ctx.setLineDash([]);
+        ctx.font = "600 11px system-ui, sans-serif";
+        const boxW = ctx.measureText(summary).width + 14;
+        const boxX = x + Math.max(0, (w - boxW) * 0.5);
+        const boxY = Math.max(18, y + h * 0.5 - 10);
+        ctx.fillStyle = state.isLightTheme ? "rgba(255,255,255,0.92)" : "rgba(19,23,34,0.92)";
+        ctx.fillRect(boxX, boxY, boxW, 20);
+        ctx.strokeRect(boxX, boxY, boxW, 20);
+        ctx.fillStyle = st.color || "#2962FF";
+        ctx.fillText(summary, boxX + 7, boxY + 14);
+      }
+
+      if (drawing.text && drawing.type !== "hline" && drawing.type !== "text") {
+        ctx.setLineDash([]);
+        ctx.font = "600 11px system-ui, sans-serif";
+        ctx.fillStyle = st.color || "#2962FF";
+        ctx.fillText(drawing.text, p1.x + 6, p1.y - 6);
+      }
+    }
+  }
+
+  if (isSelected && !isDraft) {
+    ctx.setLineDash([]);
+    const handles = getDrawingHandles(drawing, canvasWidth);
+    handles.forEach(h => {
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#2962ff";
+      ctx.stroke();
+    });
+  }
+
+  ctx.restore();
+}
+
+function renderDrawingsCanvas() {
+  const rect = chartsWrapperEl.getBoundingClientRect();
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+  drawingCtx.clearRect(0, 0, w, h);
+
+  const visibleDrawings = state.drawings.filter(d => {
+    if (d.visible === false) return false;
+    if (!d.timeframe) return true;
+    return d.timeframe === state.currentTF;
+  });
+
+  visibleDrawings.forEach(d => {
+    const isSel = d.id === state.selectedDrawingId;
+    drawSingleDrawing(drawingCtx, d, w, isSel, false);
+  });
+
+  if (state.draftDrawing) {
+    drawSingleDrawing(drawingCtx, state.draftDrawing, w, false, true);
+  }
+}
+
+async function loadSymbolDrawings(symbol) {
+  const cleanSym = (symbol || state.currentSymbol || "").toUpperCase();
+  if (!cleanSym) return;
+  try {
+    const res = await fetch(`/api/drawings/${encodeURIComponent(cleanSym)}`);
+    if (!res.ok) return;
+    const payload = await res.json();
+    if (state.currentSymbol.toUpperCase() !== cleanSym) return;
+    state.drawings = Array.isArray(payload.drawings) ? payload.drawings : [];
+    if (state.selectedDrawingId && !state.drawings.some(d => d.id === state.selectedDrawingId)) {
+      selectDrawingById(null);
+    } else {
+      syncDrawingPopover();
+    }
+    renderDrawingsCanvas();
+  } catch (_) {
+    // Keep current drawings on transient error
+  }
+}
+
+async function persistCreateDrawing(drawingObj) {
+  const sym = state.currentSymbol.toUpperCase();
+  const res = await fetch(`/api/drawings/${encodeURIComponent(sym)}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id: drawingObj.id,
+      type: drawingObj.type,
+      timeframe: drawingObj.timeframe,
+      points: drawingObj.points,
+      style: drawingObj.style,
+      text: drawingObj.text || "",
+      locked: Boolean(drawingObj.locked),
+      visible: drawingObj.visible !== false,
+    }),
+  });
+  if (res.ok) {
+    const payload = await res.json();
+    if (state.currentSymbol.toUpperCase() === sym && Array.isArray(payload.drawings)) {
+      state.drawings = payload.drawings;
+      syncDrawingPopover();
+      renderDrawingsCanvas();
+    }
+  }
+}
+
+async function persistUpdateDrawing(drawingId, patch) {
+  const sym = state.currentSymbol.toUpperCase();
+  const res = await fetch(
+    `/api/drawings/${encodeURIComponent(sym)}/${encodeURIComponent(drawingId)}`,
+    {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }
+  );
+  if (res.ok) {
+    const payload = await res.json();
+    if (state.currentSymbol.toUpperCase() === sym && Array.isArray(payload.drawings)) {
+      state.drawings = payload.drawings;
+      syncDrawingPopover();
+      renderDrawingsCanvas();
+    }
+  }
+}
+
+async function persistDeleteDrawing(drawingId) {
+  const sym = state.currentSymbol.toUpperCase();
+  const res = await fetch(
+    `/api/drawings/${encodeURIComponent(sym)}/${encodeURIComponent(drawingId)}`,
+    { method: "DELETE" }
+  );
+  if (res.ok) {
+    const payload = await res.json();
+    if (state.currentSymbol.toUpperCase() === sym && Array.isArray(payload.drawings)) {
+      state.drawings = payload.drawings;
+      if (state.selectedDrawingId === drawingId) {
+        selectDrawingById(null);
+      }
+      renderDrawingsCanvas();
+    }
+  }
+}
+
+async function persistClearAllDrawings() {
+  const sym = state.currentSymbol.toUpperCase();
+  const res = await fetch(`/api/drawings/${encodeURIComponent(sym)}`, {
+    method: "DELETE",
+  });
+  if (res.ok) {
+    const payload = await res.json();
+    if (state.currentSymbol.toUpperCase() === sym) {
+      state.drawings = Array.isArray(payload.drawings) ? payload.drawings : [];
+      state.draftDrawing = null;
+      selectDrawingById(null);
+      renderDrawingsCanvas();
+    }
+  }
+}
+
+async function deleteSelectedDrawingAction() {
+  if (!state.selectedDrawingId) return;
+  const targetId = state.selectedDrawingId;
+  const targetDrw = state.drawings.find(d => d.id === targetId);
+  state.drawings = state.drawings.filter(d => d.id !== targetId);
+  selectDrawingById(null);
+  renderDrawingsCanvas();
+  if (targetDrw && !targetDrw._ephemeral) {
+    await persistDeleteDrawing(targetId);
+  }
+}
+
+drawDeleteSelectedBtn.addEventListener("click", deleteSelectedDrawingAction);
+propsDeleteBtn.addEventListener("click", deleteSelectedDrawingAction);
+
+propsCloseBtn.addEventListener("click", () => {
+  selectDrawingById(null);
+});
+
+async function applyPopoverChangesToSelected(shouldPersist = true) {
+  if (isSyncingPopover) return;
+  const drw = getSelectedDrawing();
+  if (!drw || drw._ephemeral) return;
+
+  const nextStyle = {
+    ...(drw.style || {}),
+    color: (propColorEl.value || "#2962ff").toUpperCase(),
+    lineWidth: Number(propWidthEl.value) || 2,
+    lineStyle: Number(propStyleEl.value) ?? 0,
+  };
+  const nextText = (propTextEl.value || "").trim();
+
+  drw.style = nextStyle;
+  drw.text = nextText;
+  renderDrawingsCanvas();
+
+  if (shouldPersist) {
+    await persistUpdateDrawing(drw.id, {
+      style: nextStyle,
+      text: nextText,
+    });
+  }
+}
+
+propColorEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
+propColorEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propWidthEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propStyleEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+propTextEl.addEventListener("input", () => applyPopoverChangesToSelected(false));
+propTextEl.addEventListener("change", () => applyPopoverChangesToSelected(true));
+
+drawClearAllBtn.addEventListener("click", async () => {
+  if (!state.drawings.length) return;
+  if (!confirm(`Clear all ${state.drawings.length} drawings for ${state.currentSymbol}?`)) return;
+  await persistClearAllDrawings();
+});
+
+function buildDrawingStyle(toolType) {
+  const hex = (drawColorPicker.value || "#2962ff").toUpperCase();
+  return {
+    color: hex,
+    opacity: 100,
+    lineWidth: 2,
+    lineStyle: toolType === "hline" ? 2 : 0,
+    fillOpacity: toolType === "rect" || toolType === "channel" || toolType === "measure" ? 18 : 10,
+    extendLeft: false,
+    extendRight: toolType === "ray",
+  };
+}
+
+function getWrapperPointerPos(e) {
+  const rect = chartsWrapperEl.getBoundingClientRect();
+  return {
+    x: e.clientX - rect.left,
+    y: e.clientY - rect.top,
+    width: rect.width,
+  };
+}
+
+// Track hover over drawings even when canvas pointer-events are off so chart scrolling/dragging is never blocked
+chartsWrapperEl.addEventListener("pointermove", (e) => {
+  if (state.activeTool !== "select" || state.dragState) return;
+  const { x, y, width } = getWrapperPointerPos(e);
+  const hit = findDrawingAtPoint(x, y, width);
+  const foundId = hit ? hit.drawing.id : null;
+  if (foundId !== state.hoverDrawingId) {
+    state.hoverDrawingId = foundId;
+    updateChartInteractionLock();
+  }
+});
+
+chartsWrapperEl.addEventListener("pointerleave", () => {
+  if (state.hoverDrawingId && !state.dragState) {
+    state.hoverDrawingId = null;
+    updateChartInteractionLock();
+  }
+});
+
+chartsWrapperEl.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  if (state.activeTool !== "select" || !state.selectedDrawingId) return;
+  if (propsPopover && propsPopover.contains(e.target)) return;
+  if (e.target === drawingCanvas) return;
+
+  const { x, y, width: canvasW } = getWrapperPointerPos(e);
+  const hit = findDrawingAtPoint(x, y, canvasW);
+  if (hit) {
+    // Clicking on a drawing while drawingCanvas has pointer-events: none:
+    // select it and start drag without locking chart scroll if uncaptured.
+    selectDrawingById(hit.drawing.id);
+    if (!hit.drawing.locked) {
+      const anchor = pixelToAnchor(x, y);
+      drawingCanvas.classList.add("dragging-active");
+      drawingCanvas.setPointerCapture(e.pointerId);
+      state.dragState = {
+        drawingId: hit.drawing.id,
+        handleIdx: hit.handleIdx,
+        startAnchor: anchor,
+        origPoints: JSON.parse(JSON.stringify(hit.drawing.points || [])),
+      };
+      updateChartInteractionLock();
+    }
+    e.stopPropagation();
+    return;
+  }
+
+  // Clicked outside any drawing while one was selected: unselect it and hide popover,
+  // while letting pointerdown reach mainChart so mouse drag/scroll/pan works normally.
+  selectDrawingById(null);
+}, true);
+
+drawingCanvas.addEventListener("pointerdown", async (e) => {
+  if (e.button !== 0) return;
+  const { x, y, width: canvasW } = getWrapperPointerPos(e);
+  const anchor = pixelToAnchor(x, y);
+
+  if (state.activeTool === "select") {
+    const hit = findDrawingAtPoint(x, y, canvasW);
+    if (hit) {
+      selectDrawingById(hit.drawing.id);
+      if (!hit.drawing.locked) {
+        drawingCanvas.setPointerCapture(e.pointerId);
+        state.dragState = {
+          drawingId: hit.drawing.id,
+          handleIdx: hit.handleIdx,
+          startAnchor: anchor,
+          origPoints: JSON.parse(JSON.stringify(hit.drawing.points || [])),
+        };
+        updateChartInteractionLock();
+      }
+    } else {
+      selectDrawingById(null);
+    }
+    return;
+  }
+
+  const tool = state.activeTool;
+
+  if (tool === "hline") {
+    const newDrw = {
+      id: `drw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      type: "hline",
+      timeframe: null,
+      points: [{ time: null, price: anchor.price }],
+      style: buildDrawingStyle("hline"),
+      text: "",
+      locked: false,
+      visible: true,
+    };
+    state.drawings.push(newDrw);
+    setActiveTool("select");
+    selectDrawingById(newDrw.id);
+    await persistCreateDrawing(newDrw);
+    return;
+  }
+
+  if (tool === "text") {
+    const noteText = prompt("Enter note text:", "");
+    if (noteText === null || !noteText.trim()) {
+      setActiveTool("select");
+      return;
+    }
+    const newDrw = {
+      id: `drw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      type: "text",
+      timeframe: state.currentTF,
+      points: [anchor],
+      style: buildDrawingStyle("text"),
+      text: noteText.trim(),
+      locked: false,
+      visible: true,
+    };
+    state.drawings.push(newDrw);
+    setActiveTool("select");
+    selectDrawingById(newDrw.id);
+    await persistCreateDrawing(newDrw);
+    return;
+  }
+
+  if (!state.draftDrawing) {
+    const reqPoints = tool === "channel" ? 3 : 2;
+    state.draftDrawing = {
+      id: `drw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
+      type: tool,
+      timeframe: tool === "measure" ? state.currentTF : null,
+      points: [anchor, anchor],
+      stepIndex: 1,
+      requiredPoints: reqPoints,
+      style: buildDrawingStyle(tool),
+      text: "",
+      locked: false,
+      visible: true,
+    };
+    drawingCanvas.setPointerCapture(e.pointerId);
+    updateChartInteractionLock();
+    renderDrawingsCanvas();
+  }
+});
+
+drawingCanvas.addEventListener("pointermove", (e) => {
+  const { x, y, width: canvasW } = getWrapperPointerPos(e);
+  const anchor = pixelToAnchor(x, y);
+
+  if (state.dragState) {
+    const drw = state.drawings.find(d => d.id === state.dragState.drawingId);
+    if (drw) {
+      if (drw.type === "hline") {
+        drw.points = [{ time: null, price: anchor.price }];
+      } else if (state.dragState.handleIdx !== null && state.dragState.handleIdx !== undefined) {
+        const nextPts = JSON.parse(JSON.stringify(state.dragState.origPoints));
+        if (nextPts[state.dragState.handleIdx]) {
+          nextPts[state.dragState.handleIdx] = anchor;
+        }
+        drw.points = nextPts;
+      } else {
+        const priceDelta = Number(anchor.price) - Number(state.dragState.startAnchor.price);
+        const startIdx = state.dragState.startAnchor.time && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, state.dragState.startAnchor.time)
+          ? state.candleIndexByTime[state.dragState.startAnchor.time]
+          : null;
+        const curIdx = anchor.time && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, anchor.time)
+          ? state.candleIndexByTime[anchor.time]
+          : null;
+        const barDelta = (startIdx !== null && curIdx !== null) ? (curIdx - startIdx) : 0;
+
+        drw.points = state.dragState.origPoints.map(pt => {
+          let shiftedTime = pt.time;
+          if (pt.time && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, pt.time)) {
+            const baseIdx = state.candleIndexByTime[pt.time];
+            const clampedIdx = Math.max(0, Math.min(state.latestCandles.length - 1, baseIdx + barDelta));
+            shiftedTime = state.latestCandles[clampedIdx].time;
+          }
+          return {
+            time: shiftedTime,
+            price: Number((Number(pt.price) + priceDelta).toFixed(4)),
+          };
+        });
+      }
+      renderDrawingsCanvas();
+    }
+    return;
+  }
+
+  if (state.draftDrawing) {
+    const idx = state.draftDrawing.stepIndex || 1;
+    state.draftDrawing.points[idx] = anchor;
+    renderDrawingsCanvas();
+    return;
+  }
+
+  if (state.activeTool === "select") {
+    const hit = findDrawingAtPoint(x, y, canvasW);
+    const foundHover = hit ? hit.drawing.id : null;
+    if (foundHover !== state.hoverDrawingId) {
+      state.hoverDrawingId = foundHover;
+      updateChartInteractionLock();
+    }
+  }
+});
+
+drawingCanvas.addEventListener("pointerup", async (e) => {
+  if (drawingCanvas.hasPointerCapture(e.pointerId)) {
+    drawingCanvas.releasePointerCapture(e.pointerId);
+  }
+
+  if (state.dragState) {
+    const drwId = state.dragState.drawingId;
+    state.dragState = null;
+    updateChartInteractionLock();
+    const updatedDrw = state.drawings.find(d => d.id === drwId);
+    if (updatedDrw && !updatedDrw._ephemeral) {
+      await persistUpdateDrawing(drwId, { points: updatedDrw.points });
+    }
+    return;
+  }
+
+  if (state.draftDrawing) {
+    const { x, y } = getWrapperPointerPos(e);
+    const anchor = pixelToAnchor(x, y);
+    const idx = state.draftDrawing.stepIndex || 1;
+    state.draftDrawing.points[idx] = anchor;
+
+    if (state.draftDrawing.requiredPoints === 3 && idx === 1) {
+      state.draftDrawing.stepIndex = 2;
+      state.draftDrawing.points[2] = {
+        time: anchor.time,
+        price: Number((anchor.price * 0.98).toFixed(4)),
+      };
+      renderDrawingsCanvas();
+      return;
+    }
+
+    const finalized = {
+      id: state.draftDrawing.id,
+      type: state.draftDrawing.type,
+      timeframe: state.draftDrawing.timeframe,
+      points: state.draftDrawing.points,
+      style: state.draftDrawing.style,
+      text: state.draftDrawing.text || "",
+      locked: false,
+      visible: true,
+    };
+    state.draftDrawing = null;
+
+    if (finalized.type === "measure") {
+      state.drawings = state.drawings.filter(d => !d._ephemeral);
+      state.drawings.push({ ...finalized, _ephemeral: true });
+      setActiveTool("select");
+      selectDrawingById(finalized.id);
+      renderDrawingsCanvas();
+      return;
+    }
+
+    state.drawings.push(finalized);
+    setActiveTool("select");
+    selectDrawingById(finalized.id);
+    renderDrawingsCanvas();
+    await persistCreateDrawing(finalized);
+  }
+});
+
+document.addEventListener("keydown", async (e) => {
+  const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
+  if (tag === "input" || tag === "textarea" || tag === "select") return;
+
+  if (e.key === "Escape") {
+    if (state.draftDrawing) {
+      state.draftDrawing = null;
+      updateChartInteractionLock();
+      renderDrawingsCanvas();
+    } else if (state.activeTool !== "select") {
+      setActiveTool("select");
+    } else if (state.selectedDrawingId) {
+      selectDrawingById(null);
+    }
+    return;
+  }
+
+  if ((e.key === "Delete" || e.key === "Backspace") && state.selectedDrawingId) {
+    e.preventDefault();
+    await deleteSelectedDrawingAction();
+  }
+});
+
+mainChart.timeScale().subscribeVisibleLogicalRangeChange(() => {
+  renderDrawingsCanvas();
+});
+
 mainChart.subscribeCrosshairMove((param) => {
   renderCrosshairReadout(param);
+  renderDrawingsCanvas();
 });
 
 createVolumeSeries("histogram");
 ensureVolumeMaSeries();
 
-const chartsWrapperEl = document.getElementById("charts-wrapper");
 new ResizeObserver(() => {
   resizeMainChart();
 }).observe(chartsWrapperEl);
 
 window.addEventListener("resize", () => {
   applySubPaneHeights();
+  resizeDrawingCanvas();
 });
 
 chartsWrapperEl.addEventListener("pointerup", () => {
   if (state.paneBadges.length) positionPaneBadges();
+  renderDrawingsCanvas();
 });
 
 ["vol-visible", "vol-type", "vol-ma-enabled", "vol-ma-length", "vol-ma-color"].forEach(id => {
@@ -1472,17 +2549,21 @@ function syncIndicatorState() {
 }
 
 async function loadChart() {
-  document.getElementById("status").textContent = `Loading ${state.currentSymbol} (${state.currentTF})...`;
-  resolveStockFullName(state.currentSymbol);
+  const symbolAtRequestStart = state.currentSymbol.toUpperCase();
+  document.getElementById("status").textContent = `Loading ${symbolAtRequestStart} (${state.currentTF})...`;
+  resolveStockFullName(symbolAtRequestStart);
   state.lastCrosshairParam = null;
   state.latestBarSnapshot = null;
+  state.draftDrawing = null;
+  state.dragState = null;
+  selectDrawingById(null);
   clearCrosshairReadout();
 
   const params = new URLSearchParams({
     timeframe: state.currentTF,
     closed_sessions: String(state.closedSessions),
   });
-  const res = await fetch(`/api/chart/${encodeURIComponent(state.currentSymbol)}?${params.toString()}`, {
+  const res = await fetch(`/api/chart/${encodeURIComponent(symbolAtRequestStart)}?${params.toString()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(state.activeIndicators),
@@ -1490,15 +2571,21 @@ async function loadChart() {
   const data = await res.json();
 
   if (data.name || data.company_name || data.stock_name) {
-    resolveStockFullName(state.currentSymbol, data.name || data.company_name || data.stock_name);
+    resolveStockFullName(symbolAtRequestStart, data.name || data.company_name || data.stock_name);
   }
 
-  candleSeries.setData(data.candles);
+  state.latestCandles = Array.isArray(data.candles) ? data.candles : [];
+  state.candleIndexByTime = {};
+  state.latestCandles.forEach((c, idx) => {
+    if (c && c.time) state.candleIndexByTime[c.time] = idx;
+  });
+
+  candleSeries.setData(state.latestCandles);
   setCandleMarkers([]);
 
   state.volumeByTime = {};
   state.latestVolumes = data.volumes.map((v, idx) => {
-    const c = data.candles[idx];
+    const c = state.latestCandles[idx];
     const isUp = c ? (c.close >= c.open) : true;
     state.volumeByTime[v.time] = v.value;
     return { time: v.time, value: v.value, isUp };
@@ -1643,14 +2730,18 @@ async function loadChart() {
   rebuildPaneBadges(data.indicators || [], activeIds);
   applySubPaneHeights();
   renderCrosshairReadout(null);
+  resizeDrawingCanvas();
+  await loadSymbolDrawings(symbolAtRequestStart);
 
   requestAnimationFrame(() => {
     applySubPaneHeights();
     positionPaneBadges();
+    renderDrawingsCanvas();
   });
   setTimeout(() => {
     applySubPaneHeights();
     positionPaneBadges();
+    renderDrawingsCanvas();
   }, 50);
 
   document.getElementById("active-symbol").textContent = state.currentSymbol;
@@ -1675,7 +2766,7 @@ searchInput.addEventListener("input", () => {
       const safeSym = escapeHtml(item.symbol);
       const safeName = escapeHtml(item.name || "");
       return `<div class="search-item" data-sym="${safeSym}" data-name="${safeName}">
-        <strong>${safeSym}</strong> — <span style="color:var(--text-muted)">${safeName}</span>
+        <strong>${safeSym}</strong> &mdash; <span style="color:var(--text-muted)">${safeName}</span>
       </div>`;
     }).join("");
     resultsBox.style.display = items.length ? "block" : "none";
@@ -1708,6 +2799,7 @@ document.querySelectorAll("#tf-buttons button").forEach(btn => {
   await loadAppConfig();
   applyPreIndicatorConfig();
   renderStockNameOverlay();
+  resizeDrawingCanvas();
   await loadWatchlists();
   await initIndicators();
   await loadChart();

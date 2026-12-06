@@ -1,1 +1,1 @@
-"""Application service layer for NSE market data, watchlists, and indicators."""
+"""Application service layer for NSE market data, watchlists, drawings, and indicators."""
