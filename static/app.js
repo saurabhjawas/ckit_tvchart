@@ -2353,7 +2353,7 @@ drawingCanvas.addEventListener("pointerdown", async (e) => {
     const newDrw = {
       id: `drw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       type: "hline",
-      timeframe: null,
+      timeframe: state.currentTF,
       points: [{ time: null, price: anchor.price }],
       style: buildDrawingStyle("hline"),
       text: "",
@@ -2395,7 +2395,7 @@ drawingCanvas.addEventListener("pointerdown", async (e) => {
     state.draftDrawing = {
       id: `drw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`,
       type: tool,
-      timeframe: (tool === "measure" || tool === "pricerange" || tool === "brush") ? state.currentTF : null,
+      timeframe: state.currentTF,
       points: tool === "brush" ? [anchor] : [anchor, anchor],
       stepIndex: 1,
       requiredPoints: reqPoints,
