@@ -77,8 +77,12 @@ class DrawingStyle(BaseModel):
     fillOpacity: int = Field(default=15, ge=0, le=100)
     extendLeft: bool = False
     extendRight: bool = False
+    fillColor: str = "#2962FF"
+    textColor: str = "#2962FF"
+    textOpacity: int = Field(default=100, ge=0, le=100)
+    fontSize: int = Field(default=11, ge=6, le=72)
 
-    @field_validator("color")
+    @field_validator("color", "fillColor", "textColor")
     @classmethod
     def _check_hex_color(cls, v: str) -> str:
         clean = (v or "").strip()
