@@ -16,7 +16,7 @@ DRAWINGS_DIR = DATA_DIR / "drawings"
 DRAWINGS_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_DRAWINGS_PER_SYMBOL = 500
-VALID_TOOL_TYPES = {"hline", "trendline", "ray", "segment", "rect", "fib"}
+VALID_TOOL_TYPES = { "hline", "trendline", "ray", "segment", "rect", "fib", "channel" }
 VALID_TIMEFRAMES = {"D", "W", "M"}
 
 _SYMBOL_LOCKS: dict[str, threading.Lock] = {}
@@ -86,7 +86,7 @@ class DrawingStyle(BaseModel):
 
 class DrawingItem(BaseModel):
     id: str
-    type: Literal["hline", "trendline", "ray", "segment", "rect", "fib"]
+    type: Literal["hline", "trendline", "ray", "segment", "rect", "fib", "channel"]
     timeframe: Optional[Literal["D", "W", "M"]] = None
     points: list[DrawingPoint] = Field(min_length=1, max_length=10)
     style: DrawingStyle = Field(default_factory=DrawingStyle)
@@ -99,7 +99,7 @@ class DrawingItem(BaseModel):
 
 class CreateDrawingRequest(BaseModel):
     id: Optional[str] = None
-    type: Literal["hline", "trendline", "ray", "segment", "rect", "fib"]
+    type: Literal["hline", "trendline", "ray", "segment", "rect", "fib", "channel"]
     timeframe: Optional[Literal["D", "W", "M"]] = None
     points: list[DrawingPoint] = Field(min_length=1, max_length=10)
     style: DrawingStyle = Field(default_factory=DrawingStyle)
@@ -122,6 +122,19 @@ class ReplaceDrawingsRequest(BaseModel):
 
 
 def _validate_points_for_type(tool_type: str, points: list[DrawingPoint]) -> None:
+    if tool_type == "channel":
+        if len(points) != 3:
+            raise HTTPException(
+                status_code=400,
+                detail="channel requires exactly 3 points"
+            )
+        for pt in points:
+            if not pt.time:
+                raise HTTPException(
+                    status_code=400,
+                    detail="channel points require YYYY-MM-DD time values"
+                )
+        return
     if tool_type == "hline":
         if len(points) < 1:
             raise HTTPException(status_code=400, detail="hline requires at least 1 point")
