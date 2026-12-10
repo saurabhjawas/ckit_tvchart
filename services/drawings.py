@@ -18,7 +18,8 @@ DRAWINGS_DIR.mkdir(parents=True, exist_ok=True)
 MAX_DRAWINGS_PER_SYMBOL = 500
 VALID_TOOL_TYPES = {
     "hline", "trendline", "ray", "segment",
-    "rect", "fib", "channel", "brush", "text"
+    "rect", "fib", "channel", "brush", "text",
+    "pricerange"
 }
 VALID_TIMEFRAMES = {"D", "W", "M"}
 
@@ -95,7 +96,8 @@ class DrawingItem(BaseModel):
     id: str
     type: Literal[
         "hline", "trendline", "ray", "segment",
-        "rect", "fib", "channel", "brush", "text"
+        "rect", "fib", "channel", "brush", "text",
+        "pricerange"
     ]
     timeframe: Optional[Literal["D", "W", "M"]] = None
     points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
@@ -111,7 +113,8 @@ class CreateDrawingRequest(BaseModel):
     id: Optional[str] = None
     type: Literal[
         "hline", "trendline", "ray", "segment",
-        "rect", "fib", "channel", "brush", "text"
+        "rect", "fib", "channel", "brush", "text",
+        "pricerange"
     ]
     timeframe: Optional[Literal["D", "W", "M"]] = None
     points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
