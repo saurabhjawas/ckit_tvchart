@@ -2547,15 +2547,6 @@ drawingCanvas.addEventListener("pointerup", async (e) => {
     };
     state.draftDrawing = null;
 
-    if (finalized.type === "measure") {
-      state.drawings = state.drawings.filter(d => !d._ephemeral);
-      state.drawings.push({ ...finalized, _ephemeral: true });
-      setActiveTool("select");
-      selectDrawingById(finalized.id);
-      renderDrawingsCanvas();
-      return;
-    }
-
     state.drawings.push(finalized);
     setActiveTool("select");
     selectDrawingById(finalized.id);

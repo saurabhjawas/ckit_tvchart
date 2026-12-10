@@ -19,7 +19,7 @@ MAX_DRAWINGS_PER_SYMBOL = 500
 VALID_TOOL_TYPES = {
     "hline", "trendline", "ray", "segment",
     "rect", "fib", "channel", "brush", "text",
-    "pricerange"
+    "pricerange", "measure"
 }
 VALID_TIMEFRAMES = {"D", "W", "M"}
 
@@ -97,7 +97,7 @@ class DrawingItem(BaseModel):
     type: Literal[
         "hline", "trendline", "ray", "segment",
         "rect", "fib", "channel", "brush", "text",
-        "pricerange"
+        "pricerange", "measure"
     ]
     timeframe: Optional[Literal["D", "W", "M"]] = None
     points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
@@ -114,7 +114,7 @@ class CreateDrawingRequest(BaseModel):
     type: Literal[
         "hline", "trendline", "ray", "segment",
         "rect", "fib", "channel", "brush", "text",
-        "pricerange"
+        "pricerange", "measure"
     ]
     timeframe: Optional[Literal["D", "W", "M"]] = None
     points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
@@ -142,6 +142,19 @@ class ReplaceDrawingsRequest(BaseModel):
 
 
 def _validate_points_for_type(tool_type: str, points: list[DrawingPoint]) -> None:
+    if tool_type == "measure":
+        if len(points) != 2:
+            raise HTTPException(
+                status_code=400,
+                detail="measure requires exactly 2 points"
+            )
+        for pt in points:
+            if not pt.time:
+                raise HTTPException(
+                    status_code=400,
+                    detail="measure points require YYYY-MM-DD time values"
+                )
+        return
     if tool_type == "text":
         if len(points) != 1:
             raise HTTPException(
