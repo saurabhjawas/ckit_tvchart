@@ -123,7 +123,11 @@ class CreateDrawingRequest(BaseModel):
 
 class UpdateDrawingRequest(BaseModel):
     timeframe: Optional[Literal["D", "W", "M"]] = None
-    points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
+    points: list[DrawingPoint] | None = Field(
+        default=None,
+        min_length=1,
+        max_length=2000
+    )
     style: Optional[DrawingStyle] = None
     text: Optional[str] = Field(default=None, max_length=120)
     locked: Optional[bool] = None
