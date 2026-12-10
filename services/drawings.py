@@ -16,7 +16,10 @@ DRAWINGS_DIR = DATA_DIR / "drawings"
 DRAWINGS_DIR.mkdir(parents=True, exist_ok=True)
 
 MAX_DRAWINGS_PER_SYMBOL = 500
-VALID_TOOL_TYPES = { "hline", "trendline", "ray", "segment", "rect", "fib", "channel" }
+VALID_TOOL_TYPES = {
+    "hline", "trendline", "ray", "segment", "rect",
+    "fib", "channel", "brush"
+}
 VALID_TIMEFRAMES = {"D", "W", "M"}
 
 _SYMBOL_LOCKS: dict[str, threading.Lock] = {}
@@ -86,9 +89,12 @@ class DrawingStyle(BaseModel):
 
 class DrawingItem(BaseModel):
     id: str
-    type: Literal["hline", "trendline", "ray", "segment", "rect", "fib", "channel"]
+    type: Literal[
+        "hline", "trendline", "ray", "segment",
+        "rect", "fib", "channel", "brush"
+    ]
     timeframe: Optional[Literal["D", "W", "M"]] = None
-    points: list[DrawingPoint] = Field(min_length=1, max_length=10)
+    points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
     style: DrawingStyle = Field(default_factory=DrawingStyle)
     text: str = Field(default="", max_length=120)
     locked: bool = False
@@ -99,9 +105,12 @@ class DrawingItem(BaseModel):
 
 class CreateDrawingRequest(BaseModel):
     id: Optional[str] = None
-    type: Literal["hline", "trendline", "ray", "segment", "rect", "fib", "channel"]
+    type: Literal[
+        "hline", "trendline", "ray", "segment",
+        "rect", "fib", "channel", "brush"
+    ]
     timeframe: Optional[Literal["D", "W", "M"]] = None
-    points: list[DrawingPoint] = Field(min_length=1, max_length=10)
+    points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
     style: DrawingStyle = Field(default_factory=DrawingStyle)
     text: str = Field(default="", max_length=120)
     locked: bool = False
@@ -110,7 +119,7 @@ class CreateDrawingRequest(BaseModel):
 
 class UpdateDrawingRequest(BaseModel):
     timeframe: Optional[Literal["D", "W", "M"]] = None
-    points: Optional[list[DrawingPoint]] = Field(default=None, min_length=1, max_length=10)
+    points: list[DrawingPoint] = Field(min_length=1, max_length=2000)
     style: Optional[DrawingStyle] = None
     text: Optional[str] = Field(default=None, max_length=120)
     locked: Optional[bool] = None
@@ -122,6 +131,20 @@ class ReplaceDrawingsRequest(BaseModel):
 
 
 def _validate_points_for_type(tool_type: str, points: list[DrawingPoint]) -> None:
+    if tool_type == "brush":
+        if len(points) < 2:
+            raise HTTPException(
+                status_code=400,
+                detail="brush requires at least 2 points"
+            )
+
+        for pt in points:
+            if not pt.time:
+                raise HTTPException(
+                    status_code=400,
+                    detail="brush points require YYYY-MM-DD time values"
+                )
+        return
     if tool_type == "channel":
         if len(points) != 3:
             raise HTTPException(
