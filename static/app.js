@@ -79,7 +79,14 @@ async function resolveStockFullName(symbol, fallbackName = null) {
   }
   if (state.symbolNameCache[sym]) {
     state.currentStockName = state.symbolNameCache[sym];
-    renderStockNameOverlay();
+    renderStockNameOverlay({
+      stockFullNameEl,
+      eyeIconOpen,
+      eyeIconClosed,
+      currentStockName: state.currentStockName,
+      currentSymbol: state.currentSymbol,
+      isStockNameVisible: state.isStockNameVisible,
+    });
     return;
   }
   state.currentStockName = sym;
