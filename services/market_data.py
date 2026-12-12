@@ -1,5 +1,5 @@
 from app.core.config import load_app_config
-from app.core.paths import BASE_DIR, CONFIG_FILE
+from app.core.paths import BASE_DIR
 
 from datetime import date, datetime, timedelta
 import io
