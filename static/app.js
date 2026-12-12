@@ -1,5 +1,6 @@
 import { state } from "./js/core/state.js";
 import { apiFetch } from "./js/core/api.js";
+import { escapeHtml } from "./js/core/utils.js";
 import {
   hexToRgba,
   computeVolumeMA,
@@ -18,15 +19,6 @@ import {
   drawingHasShadedArea,
   drawingSupportsText,
 } from "./js/chart/drawing-config.js";
-
-function escapeHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 let seriesMarkersPlugin = null;
 
