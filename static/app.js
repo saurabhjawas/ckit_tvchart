@@ -20,6 +20,7 @@ import {
   drawingSupportsText,
 } from "./js/chart/drawing-config.js";
 import { VOLUME_SCALE_ID } from "./js/chart/constants.js";
+import { getChartThemeOptions } from "./js/chart/theme.js";
 
 let seriesMarkersPlugin = null;
 
@@ -589,49 +590,10 @@ function setCandleMarkers(markers) {
 const mainContainer = document.getElementById("main-chart");
 const paneLabelsLayer = document.getElementById("pane-labels-layer");
 
-function getChartThemeOptions() {
-  if (state.isLightTheme) {
-    return {
-      layout: {
-        background: { color: "#ffffff" },
-        textColor: "#131722",
-        panes: {
-          separatorColor: "#d8dce6",
-          separatorHoverColor: "#2962ff",
-          enableResize: true,
-        },
-      },
-      grid: {
-        vertLines: { color: "#e6e9ef", visible: state.showGridlines },
-        horzLines: { color: "#e6e9ef", visible: state.showGridlines },
-      },
-      timeScale: { timeVisible: true, borderColor: "#d8dce6" },
-      rightPriceScale: { borderColor: "#d8dce6" },
-    };
-  }
-  return {
-    layout: {
-      background: { color: "#131722" },
-      textColor: "#d1d4dc",
-      panes: {
-        separatorColor: "#2a2e39",
-        separatorHoverColor: "#2962ff",
-        enableResize: true,
-      },
-    },
-    grid: {
-      vertLines: { color: "#1e222d", visible: state.showGridlines },
-      horzLines: { color: "#1e222d", visible: state.showGridlines },
-    },
-    timeScale: { timeVisible: true, borderColor: "#2a2e39" },
-    rightPriceScale: { borderColor: "#2a2e39" },
-  };
-}
-
 const mainChart = LightweightCharts.createChart(mainContainer, {
-  ...getChartThemeOptions(),
+  ...getChartThemeOptions(state.isLightTheme, state.showGridlines),
   rightPriceScale: {
-    ...(getChartThemeOptions().rightPriceScale),
+    ...(getChartThemeOptions(state.isLightTheme, state.showGridlines).rightPriceScale),
     mode: state.isLogScale ? 1 : 0,
     autoScale: true,
   },
