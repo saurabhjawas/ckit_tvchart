@@ -24,10 +24,6 @@ VALID_TOOL_TYPES = {
 }
 VALID_TIMEFRAMES = {"D", "W", "M"}
 
-# _SYMBOL_LOCKS: dict[str, threading.Lock] = {}
-# _SYMBOL_LOCKS_GUARD = threading.Lock()
-
-
 _SYMBOL_LOCKS: dict[str, tuple[threading.Lock, int]] = {}
 _SYMBOL_LOCKS_GUARD = threading.Lock()
 
