@@ -45,7 +45,7 @@
       },
       "series_style": {
         "ma1": {
-          "color": "#FF2800",
+          "color": "#FF0000",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0
@@ -57,13 +57,13 @@
           "lineStyle": 0
         },
         "ma3": {
-          "color": "#A000FF",
+          "color": "#B400FF",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma4": {
-          "color": "#00B400",
+          "color": "#00FF00",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0
