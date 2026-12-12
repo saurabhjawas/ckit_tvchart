@@ -21,6 +21,7 @@ import {
 } from "./js/chart/drawing-config.js";
 import { VOLUME_SCALE_ID } from "./js/chart/constants.js";
 import { getChartThemeOptions } from "./js/chart/theme.js";
+import { getActiveWatchlist } from "./js/watchlist/utils.js";
 
 let seriesMarkersPlugin = null;
 
@@ -244,13 +245,6 @@ function applyPreIndicatorConfig() {
 }
 
 // --- Watchlist Logic ---
-function getActiveWatchlist() {
-  return (
-    state.watchlistState.watchlists.find(w => w.id === state.watchlistState.active_id) ||
-    state.watchlistState.watchlists[0] ||
-    null
-  );
-}
 
 function renderWatchlistsUI() {
   const sel = document.getElementById("wl-select");
@@ -271,7 +265,7 @@ function renderWatchlistsUI() {
     })
     .join("");
 
-  const activeWl = getActiveWatchlist();
+  const activeWl = getActiveWatchlist(state.watchlistState);
   if (!activeWl) {
     listEl.innerHTML = "";
     return;
@@ -347,7 +341,7 @@ document.getElementById("wl-new-btn").addEventListener("click", async () => {
 });
 
 document.getElementById("wl-rename-btn").addEventListener("click", async () => {
-  const activeWl = getActiveWatchlist();
+  const activeWl = getActiveWatchlist(state.watchlistState);
   if (!activeWl) return;
   const name = prompt("Rename watchlist:", activeWl.name);
   if (name === null || !name.trim()) return;
@@ -363,7 +357,7 @@ document.getElementById("wl-rename-btn").addEventListener("click", async () => {
 });
 
 async function addStockToActiveWatchlist(symbolOverride = null) {
-  const activeWl = getActiveWatchlist();
+  const activeWl = getActiveWatchlist(state.watchlistState);
   if (!activeWl) return;
   const inputEl = document.getElementById("wl-add-input");
   const flagEl = document.getElementById("wl-add-flag");
@@ -398,7 +392,7 @@ document.getElementById("wl-import-csv-btn").addEventListener("click", () => {
 csvFileInput.addEventListener("change", async (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
-  const activeWl = getActiveWatchlist();
+  const activeWl = getActiveWatchlist(state.watchlistState);
   if (!activeWl) return;
 
   const selectedFlag = document.getElementById("wl-add-flag").value;
@@ -490,7 +484,7 @@ wlResultsBox.addEventListener("click", (e) => {
 document.getElementById("wl-flag-filter").addEventListener("change", renderWatchlistsUI);
 
 document.getElementById("wl-stocks-list").addEventListener("click", async (e) => {
-  const activeWl = getActiveWatchlist();
+  const activeWl = getActiveWatchlist(state.watchlistState);
   if (!activeWl) return;
 
   const symSpan = e.target.closest(".wl-sym");
@@ -518,7 +512,7 @@ document.getElementById("wl-stocks-list").addEventListener("click", async (e) =>
 document.getElementById("wl-stocks-list").addEventListener("change", async (e) => {
   const flagSel = e.target.closest(".wl-flag-select");
   if (!flagSel) return;
-  const activeWl = getActiveWatchlist();
+  const activeWl = getActiveWatchlist(state.watchlistState);
   if (!activeWl) return;
 
   const sym = flagSel.dataset.sym;
