@@ -31,6 +31,12 @@ import {
   renderStyleBlock,
 } from "./js/indicators/controls.js";
 import { formatImportantConfig } from "./js/indicators/utils.js";
+import {
+  snapTimeToBar,
+  getWrapperPointerPos
+} from "./js/drawings/coordinates.js";
+
+
 
 let seriesMarkersPlugin = null;
 
@@ -1236,13 +1242,6 @@ document.querySelectorAll(".draw-tool-btn").forEach(btn => {
   });
 });
 
-function snapTimeToBar(rawTime) {
-  if (!state.latestCandles.length) return rawTime || null;
-  if (rawTime && Object.prototype.hasOwnProperty.call(state.candleIndexByTime, rawTime)) {
-    return rawTime;
-  }
-  return state.latestCandles[state.latestCandles.length - 1].time;
-}
 
 function pixelToAnchor(px, py) {
   const timeScale = mainChart.timeScale();
@@ -1281,7 +1280,7 @@ function pixelToAnchor(px, py) {
   }
 
   return {
-    time: snapTimeToBar(timeStr),
+    time: snapTimeToBar(timeStr, state.latestCandles, state.candleIndexByTime),
     price: Number(Number(rawPrice).toFixed(4)),
   };
 }
@@ -1977,19 +1976,14 @@ function buildDrawingStyle(toolType) {
   };
 }
 
-function getWrapperPointerPos(e) {
-  const rect = chartsWrapperEl.getBoundingClientRect();
-  return {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top,
-    width: rect.width,
-  };
-}
-
 // Track hover over drawings even when canvas pointer-events are off so chart scrolling/dragging is never blocked
 chartsWrapperEl.addEventListener("pointermove", (e) => {
   if (state.activeTool !== "select" || state.dragState) return;
-  const { x, y, width } = getWrapperPointerPos(e);
+  const { x, y, width } = getWrapperPointerPos(
+    e.clientX,
+    e.clientY,
+    chartsWrapperEl.getBoundingClientRect()
+  );
   const hit = findDrawingAtPoint(x, y, width);
   const foundId = hit ? hit.drawing.id : null;
   if (foundId !== state.hoverDrawingId) {
@@ -2011,7 +2005,11 @@ chartsWrapperEl.addEventListener("pointerdown", (e) => {
   if (propsPopover && propsPopover.contains(e.target)) return;
   if (e.target === drawingCanvas) return;
 
-  const { x, y, width: canvasW } = getWrapperPointerPos(e);
+  const { x, y, width: canvasW } = getWrapperPointerPos(
+    e.clientX,
+    e.clientY,
+    chartsWrapperEl.getBoundingClientRect()
+  );
   const hit = findDrawingAtPoint(x, y, canvasW);
   if (hit) {
     // Clicking on a drawing while drawingCanvas has pointer-events: none:
@@ -2040,7 +2038,11 @@ chartsWrapperEl.addEventListener("pointerdown", (e) => {
 
 drawingCanvas.addEventListener("pointerdown", async (e) => {
   if (e.button !== 0) return;
-  const { x, y, width: canvasW } = getWrapperPointerPos(e);
+  const { x, y, width: canvasW } = getWrapperPointerPos(
+    e.clientX,
+    e.clientY,
+    chartsWrapperEl.getBoundingClientRect()
+  );
   const anchor = pixelToAnchor(x, y);
 
   if (state.activeTool === "select") {
@@ -2127,7 +2129,11 @@ drawingCanvas.addEventListener("pointerdown", async (e) => {
 });
 
 drawingCanvas.addEventListener("pointermove", (e) => {
-  const { x, y, width: canvasW } = getWrapperPointerPos(e);
+  const { x, y, width: canvasW } = getWrapperPointerPos(
+    e.clientX,
+    e.clientY,
+    chartsWrapperEl.getBoundingClientRect()
+  );
   const anchor = pixelToAnchor(x, y);
 
   if (state.dragState) {
@@ -2218,7 +2224,11 @@ drawingCanvas.addEventListener("pointerup", async (e) => {
   }
 
   if (state.draftDrawing) {
-    const { x, y } = getWrapperPointerPos(e);
+      const { x, y } = getWrapperPointerPos(
+        e.clientX,
+        e.clientY,
+        chartsWrapperEl.getBoundingClientRect()
+      );
     const anchor = pixelToAnchor(x, y);
     const idx = state.draftDrawing.stepIndex || 1;
 
