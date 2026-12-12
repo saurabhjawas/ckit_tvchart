@@ -1,3 +1,5 @@
+import { state } from "./js/core/state.js";
+
 function escapeHtml(value) {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -6,40 +8,6 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
-
-const state = {
-  appConfig: {},
-  currentSymbol: "RELIANCE",
-  currentStockName: "RELIANCE",
-  isStockNameVisible: true,
-  currentTF: "D",
-  closedSessions: true,
-  isLogScale: true,
-  showCrosshairValues: true,
-  showPriceIndicatorLabels: false,
-  showGridlines: true,
-  isLightTheme: false,
-  latestCandles: [],
-  candleIndexByTime: {},
-  latestVolumes: [],
-  volumeByTime: {},
-  currentVolType: null,
-  indicatorMeta: {},
-  activeIndicators: {},
-  renderedSeriesMap: {},
-  paneBadges: [],
-  watchlistState: { active_id: "wl_1", watchlists: [] },
-  symbolNameCache: {},
-  lastCrosshairParam: null,
-  latestBarSnapshot: null,
-  // Drawing state
-  drawings: [],
-  selectedDrawingId: null,
-  activeTool: "select",
-  draftDrawing: null,
-  dragState: null,
-  hoverDrawingId: null,
-};
 
 let seriesMarkersPlugin = null;
 
