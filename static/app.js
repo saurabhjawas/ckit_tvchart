@@ -600,7 +600,10 @@ const mainChart = LightweightCharts.createChart(mainContainer, {
 });
 
 function applyGridAndThemeToChart() {
-  const themeOpts = getChartThemeOptions();
+  const themeOpts = getChartThemeOptions(
+    state.isLightTheme,
+    state.showGridlines
+  );
   mainChart.applyOptions({
     layout: themeOpts.layout,
     grid: themeOpts.grid,
