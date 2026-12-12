@@ -48,47 +48,47 @@
         "ma1_enabled": true,
         "ma1_type": "ema",
         "ma1_length": 10,
-        "ma2_enabled": false,
-        "ma2_type": "sma",
-        "ma2_length": 50,
-        "ma3_enabled": false,
-        "ma3_type": "sma",
-        "ma3_length": 100,
-        "ma4_enabled": false,
-        "ma4_type": "sma",
-        "ma4_length": 200,
-        "ma5_enabled": false,
+        "ma2_enabled": true,
+        "ma2_type": "ema",
+        "ma2_length": 20,
+        "ma3_enabled": true,
+        "ma3_type": "ema",
+        "ma3_length": 50,
+        "ma4_enabled": true,
+        "ma4_type": "ema",
+        "ma4_length": 100,
+        "ma5_enabled": true,
         "ma5_type": "ema",
-        "ma5_length": 14
+        "ma5_length": 200
       },
       "series_style": {
         "ma1": {
-          "color": "#EE4B2B",
-          "opacity": 100,
+          "color": "#FF0000",
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma2": {
-          "color": "#FF9800",
-          "opacity": 100,
+          "color": "#FFFF00",
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma3": {
-          "color": "#26A69A",
-          "opacity": 100,
+          "color": "#B400FF",
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma4": {
-          "color": "#E91E63",
-          "opacity": 100,
+          "color": "#00FF00",
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma5": {
-          "color": "#AB47BC",
-          "opacity": 100,
+          "color": "#00FFFF",
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         }
@@ -120,13 +120,13 @@
         "top": {
           "color": "#26a69a",
           "opacity": 30,
-          "lineWidth": 4,
+          "lineWidth": 3,
           "lineStyle": 0
         },
         "bottom": {
           "color": "#ef5350",
-          "opacity": 30,
-          "lineWidth": 4,
+          "opacity": 35,
+          "lineWidth": 3,
           "lineStyle": 0
         }
       }
@@ -241,4 +241,5 @@
     }
   }
 }
+
 ```
