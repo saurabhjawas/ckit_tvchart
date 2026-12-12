@@ -19,6 +19,7 @@ import {
   drawingHasShadedArea,
   drawingSupportsText,
 } from "./js/chart/drawing-config.js";
+import { VOLUME_SCALE_ID } from "./js/chart/constants.js";
 
 let seriesMarkersPlugin = null;
 
@@ -890,7 +891,6 @@ const candleSeries = mainChart.addSeries(
   0
 );
 
-const VOLUME_SCALE_ID = "volume-overlay";
 let volumeSeries = null;
 let volumeMaSeries = null;
 

@@ -1,0 +1,1 @@
+export const VOLUME_SCALE_ID = "volume-overlay";
