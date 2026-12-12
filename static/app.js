@@ -447,31 +447,55 @@ csvFileInput.addEventListener("change", async (e) => {
 // Autocomplete for adding stock into watchlist
 const wlAddInput = document.getElementById("wl-add-input");
 const wlResultsBox = document.getElementById("wl-search-results");
+
 let wlDebounce;
+let wlSearchRequestId = 0;
 
 wlAddInput.addEventListener("input", () => {
   clearTimeout(wlDebounce);
+
+  const q = wlAddInput.value.trim();
+  const requestId = ++wlSearchRequestId;
+
+  if (!q) {
+    wlResultsBox.style.display = "none";
+    wlResultsBox.innerHTML = "";
+    return;
+  }
+
   wlDebounce = setTimeout(async () => {
-    const q = wlAddInput.value.trim();
-    if (!q) {
-      wlResultsBox.style.display = "none";
-      return;
+    try {
+      const res = await fetch(`/api/symbols?q=${encodeURIComponent(q)}`);
+
+      if (!res.ok) return;
+
+      const items = await res.json();
+
+      if (requestId !== wlSearchRequestId) return;
+
+      items.forEach(i => {
+        if (i.symbol && i.name) {
+          state.symbolNameCache[i.symbol.toUpperCase()] = i.name;
+        }
+      });
+
+      wlResultsBox.innerHTML = items
+        .map(item => {
+          const safeSym = escapeHtml(item.symbol);
+          const safeName = escapeHtml(item.name);
+          return `<div class="search-item" data-sym="${safeSym}">
+            <strong>${safeSym}</strong> &mdash; <span style="color:var(--text-muted)">${safeName}</span>
+          </div>`;
+        })
+        .join("");
+
+      wlResultsBox.style.display = items.length ? "block" : "none";
+    } catch (err) {
+      if (requestId === wlSearchRequestId) {
+        wlResultsBox.style.display = "none";
+      }
+      console.error("Watchlist symbol search failed:", err);
     }
-    const res = await fetch(`/api/symbols?q=${encodeURIComponent(q)}`);
-    const items = await res.json();
-    items.forEach(i => {
-      if (i.symbol && i.name) state.symbolNameCache[i.symbol.toUpperCase()] = i.name;
-    });
-    wlResultsBox.innerHTML = items
-      .map(item => {
-        const safeSym = escapeHtml(item.symbol);
-        const safeName = escapeHtml(item.name);
-        return `<div class="search-item" data-sym="${safeSym}">
-          <strong>${safeSym}</strong> &mdash; <span style="color:var(--text-muted)">${safeName}</span>
-        </div>`;
-      })
-      .join("");
-    wlResultsBox.style.display = items.length ? "block" : "none";
   }, 200);
 });
 
@@ -3010,25 +3034,54 @@ async function loadChart() {
 
 const searchInput = document.getElementById("symbol-input");
 const resultsBox = document.getElementById("search-results");
+
+
 let debounceTimer;
+let searchRequestId = 0;
 
 searchInput.addEventListener("input", () => {
   clearTimeout(debounceTimer);
+
+  const q = searchInput.value.trim();
+  const requestId = ++searchRequestId;
+
+  if (!q) {
+    resultsBox.style.display = "none";
+    resultsBox.innerHTML = "";
+    return;
+  }
+
   debounceTimer = setTimeout(async () => {
-    const q = searchInput.value.trim();
-    const res = await fetch(`/api/symbols?q=${encodeURIComponent(q)}`);
-    const items = await res.json();
-    items.forEach(i => {
-      if (i.symbol && i.name) state.symbolNameCache[i.symbol.toUpperCase()] = i.name;
-    });
-    resultsBox.innerHTML = items.map(item => {
-      const safeSym = escapeHtml(item.symbol);
-      const safeName = escapeHtml(item.name || "");
-      return `<div class="search-item" data-sym="${safeSym}" data-name="${safeName}">
-        <strong>${safeSym}</strong> &mdash; <span style="color:var(--text-muted)">${safeName}</span>
-      </div>`;
-    }).join("");
-    resultsBox.style.display = items.length ? "block" : "none";
+    try {
+      const res = await fetch(`/api/symbols?q=${encodeURIComponent(q)}`);
+
+      if (!res.ok) return;
+
+      const items = await res.json();
+
+      if (requestId !== searchRequestId) return;
+
+      items.forEach(i => {
+        if (i.symbol && i.name) {
+          state.symbolNameCache[i.symbol.toUpperCase()] = i.name;
+        }
+      });
+
+      resultsBox.innerHTML = items.map(item => {
+        const safeSym = escapeHtml(item.symbol);
+        const safeName = escapeHtml(item.name || "");
+        return `<div class="search-item" data-sym="${safeSym}" data-name="${safeName}">
+          <strong>${safeSym}</strong> &mdash; <span style="color:var(--text-muted)">${safeName}</span>
+        </div>`;
+      }).join("");
+
+      resultsBox.style.display = items.length ? "block" : "none";
+    } catch (err) {
+      if (requestId === searchRequestId) {
+        resultsBox.style.display = "none";
+      }
+      console.error("Chart symbol search failed:", err);
+    }
   }, 200);
 });
 
