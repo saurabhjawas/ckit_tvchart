@@ -2,9 +2,8 @@ import json
 import logging
 from typing import Any
 
-from services.market_data import BASE_DIR
+from app.core.paths import CONFIG_FILE
 
-CONFIG_FILE = BASE_DIR / "config.json"
 logger = logging.getLogger(__name__)
 
 
@@ -22,4 +21,3 @@ def load_app_config() -> dict[str, Any]:
     except (json.JSONDecodeError, OSError) as exc:
         logger.exception("Failed to load configuration: %s", exc)
         return {}
-

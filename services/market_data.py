@@ -1,3 +1,6 @@
+from app.core.config import load_app_config
+from app.core.paths import BASE_DIR, CONFIG_FILE
+
 from datetime import date, datetime, timedelta
 import io
 import json
@@ -126,15 +129,17 @@ INDEX_TICKER_MAP = {
 
 
 def _get_history_months() -> int:
-    if not CONFIG_FILE.exists():
-        return DEFAULT_HISTORY_MONTHS
+    cfg = load_app_config()
+    chart_cfg = cfg.get("chart", {})
+    raw_months = (
+        chart_cfg.get("history_months", DEFAULT_HISTORY_MONTHS)
+        if isinstance(chart_cfg, dict)
+        else DEFAULT_HISTORY_MONTHS
+    )
+
     try:
-        cfg = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
-        chart_cfg = cfg.get("chart") if isinstance(cfg, dict) else {}
-        raw_months = chart_cfg.get("history_months", DEFAULT_HISTORY_MONTHS) if isinstance(chart_cfg, dict) else DEFAULT_HISTORY_MONTHS
-        months = int(raw_months)
-        return max(1, months)
-    except Exception:
+        return max(1, int(raw_months))
+    except (TypeError, ValueError):
         return DEFAULT_HISTORY_MONTHS
 
 
