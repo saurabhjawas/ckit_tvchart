@@ -29,6 +29,7 @@ IST_TZ = ZoneInfo("Asia/Kolkata")
 
 _FETCH_LOCKS: dict[str, threading.Lock] = {}
 _FETCH_LOCKS_GUARD = threading.Lock()
+_MAX_FETCH_LOCKS = 256
 
 # Known Yahoo Finance symbols for NSE benchmark indices
 INDEX_TICKER_MAP = {
@@ -210,9 +211,22 @@ def normalize_symbol(symbol: str) -> str:
 def _get_fetch_lock(key: str) -> threading.Lock:
     with _FETCH_LOCKS_GUARD:
         lock = _FETCH_LOCKS.get(key)
+
         if lock is None:
+            if len(_FETCH_LOCKS) >= _MAX_FETCH_LOCKS:
+                # Remove unused locks only; never remove an active lock.
+                for existing_key, existing_lock in list(_FETCH_LOCKS.items()):
+                    if not existing_lock.locked():
+                        del _FETCH_LOCKS[existing_key]
+
+                    if len(_FETCH_LOCKS) < _MAX_FETCH_LOCKS:
+                        break
+
+            # If all locks are active, allow temporary growth rather
+            # than creating duplicate locks for an existing key.
             lock = threading.Lock()
             _FETCH_LOCKS[key] = lock
+
         return lock
 
 
