@@ -6,6 +6,7 @@ import re
 import threading
 from typing import Any, Literal, Optional
 import uuid
+from contextlib import contextmanager
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field, field_validator
@@ -23,17 +24,37 @@ VALID_TOOL_TYPES = {
 }
 VALID_TIMEFRAMES = {"D", "W", "M"}
 
-_SYMBOL_LOCKS: dict[str, threading.Lock] = {}
+# _SYMBOL_LOCKS: dict[str, threading.Lock] = {}
+# _SYMBOL_LOCKS_GUARD = threading.Lock()
+
+
+_SYMBOL_LOCKS: dict[str, tuple[threading.Lock, int]] = {}
 _SYMBOL_LOCKS_GUARD = threading.Lock()
 
-
-def _get_symbol_lock(symbol: str) -> threading.Lock:
+@contextmanager
+def _symbol_lock(symbol: str):
     with _SYMBOL_LOCKS_GUARD:
-        lock = _SYMBOL_LOCKS.get(symbol)
-        if lock is None:
+        entry = _SYMBOL_LOCKS.get(symbol)
+
+        if entry is None:
             lock = threading.Lock()
-            _SYMBOL_LOCKS[symbol] = lock
-        return lock
+            _SYMBOL_LOCKS[symbol] = (lock, 1)
+        else:
+            lock, users = entry
+            _SYMBOL_LOCKS[symbol] = (lock, users + 1)
+
+    try:
+        with lock:
+            yield
+    finally:
+        with _SYMBOL_LOCKS_GUARD:
+            current_lock, users = _SYMBOL_LOCKS[symbol]
+
+            if current_lock is lock:
+                if users == 1:
+                    del _SYMBOL_LOCKS[symbol]
+                else:
+                    _SYMBOL_LOCKS[symbol] = (lock, users - 1)
 
 
 def _utc_now_iso() -> str:
@@ -240,8 +261,7 @@ def load_drawings(symbol: str, timeframe: Optional[str] = None) -> dict[str, Any
     if timeframe is not None and timeframe not in VALID_TIMEFRAMES:
         raise HTTPException(status_code=400, detail="Invalid timeframe. Use D, W, or M.")
 
-    lock = _get_symbol_lock(clean_symbol)
-    with lock:
+    with _symbol_lock(clean_symbol):
         payload = _read_symbol_payload_unlocked(clean_symbol)
 
     if timeframe is None:
