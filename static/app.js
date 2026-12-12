@@ -23,7 +23,10 @@ import { VOLUME_SCALE_ID } from "./js/chart/constants.js";
 import { getChartThemeOptions } from "./js/chart/theme.js";
 import { getActiveWatchlist } from "./js/watchlist/utils.js";
 import { getSelectedDrawing } from "./js/drawings/utils.js";
-import { renderParamControl } from "./js/indicators/controls.js";
+import {
+  renderParamControl,
+  renderStyleBlock,
+} from "./js/indicators/controls.js";
 
 let seriesMarkersPlugin = null;
 
@@ -2417,49 +2420,6 @@ chartsWrapperEl.addEventListener("pointerup", () => {
 });
 document.getElementById("vol-opacity").addEventListener("input", renderVolumeAndMA);
 document.getElementById("vol-ma-color").addEventListener("input", renderVolumeAndMA);
-
-function renderStyleBlock(indId, subId, titleLabel, def, uidSuffix) {
-  const safeIndId = escapeHtml(indId);
-  const safeSubId = escapeHtml(subId);
-  const safeUid = escapeHtml(uidSuffix);
-  const defColor = escapeHtml(def.color || "#2962FF");
-  const defOpacity = Number(def.opacity ?? 100);
-  const defWidth = Number(def.lineWidth || 2);
-  const defStyle = Number(def.lineStyle ?? 0);
-
-  return `
-    ${titleLabel ? `<div class="sub-label">${escapeHtml(titleLabel)}</div>` : ""}
-    <div class="param-row">
-      <label>Color</label>
-      <input type="color" value="${defColor}" data-ind="${safeIndId}" data-sub="${safeSubId}" data-prop="color" class="ind-style" />
-    </div>
-    <div class="param-row">
-      <label>Opacity</label>
-      <div class="range-wrap">
-        <input type="range" min="5" max="100" step="5" value="${defOpacity}"
-               data-ind="${safeIndId}" data-sub="${safeSubId}" data-uid="${safeUid}" data-prop="opacity" class="ind-style" />
-        <span class="range-val" id="op-val-${safeUid}">${defOpacity}%</span>
-      </div>
-    </div>
-    <div class="param-row">
-      <label>Thickness</label>
-      <select data-ind="${safeIndId}" data-sub="${safeSubId}" data-prop="lineWidth" class="ind-style">
-        <option value="1" ${defWidth === 1 ? "selected" : ""}>1 px (Thin)</option>
-        <option value="2" ${defWidth === 2 ? "selected" : ""}>2 px (Normal)</option>
-        <option value="3" ${defWidth === 3 ? "selected" : ""}>3 px (Thick)</option>
-        <option value="4" ${defWidth === 4 ? "selected" : ""}>4 px (Extra Thick)</option>
-      </select>
-    </div>
-    <div class="param-row">
-      <label>Line Type</label>
-      <select data-ind="${safeIndId}" data-sub="${safeSubId}" data-prop="lineStyle" class="ind-style">
-        <option value="0" ${defStyle === 0 ? "selected" : ""}>Solid</option>
-        <option value="2" ${defStyle === 2 ? "selected" : ""}>Dashed</option>
-        <option value="1" ${defStyle === 1 ? "selected" : ""}>Dotted</option>
-      </select>
-    </div>
-  `;
-}
 
 async function initIndicators() {
   const res = await apiFetch("/api/indicators");
