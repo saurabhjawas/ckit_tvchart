@@ -3,6 +3,7 @@ import inspect
 import logging
 from pathlib import Path
 from typing import Any, Dict, Optional
+from fastapi import HTTPException
 import pandas as pd
 
 from services.market_data import BASE_DIR, get_index_daily_data, resample_ohlcv
