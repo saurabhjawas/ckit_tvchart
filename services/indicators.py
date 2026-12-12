@@ -88,6 +88,7 @@ def invoke_indicator(
     return func(df.copy(), **call_kwargs)
 
 
+
 def compute_active_indicators(
     df: pd.DataFrame,
     timeframe: str,
@@ -96,11 +97,17 @@ def compute_active_indicators(
 ) -> list[dict[str, Any]]:
     if not active_indicators:
         return []
+
     reg = load_indicators()
     outputs: list[dict[str, Any]] = []
+
     for ind_id, params in active_indicators.items():
-        if ind_id in reg:
-            entry = reg[ind_id]
+        if ind_id not in reg:
+            continue
+
+        entry = reg[ind_id]
+
+        try:
             result = invoke_indicator(
                 entry["func"],
                 entry["meta"],
@@ -109,5 +116,21 @@ def compute_active_indicators(
                 params,
                 closed_sessions=closed_sessions,
             )
+
+            if not isinstance(result, list):
+                logger.error(
+                    "Indicator %s returned an invalid result type: %s",
+                    ind_id,
+                    type(result).__name__,
+                )
+                continue
+
             outputs.extend(result)
+
+        except Exception:
+            logger.exception(
+                "Failed to calculate indicator: %s",
+                ind_id,
+            )
+
     return outputs
