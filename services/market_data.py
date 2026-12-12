@@ -1,6 +1,6 @@
 from app.core.config import load_app_config
 from app.core.paths import BASE_DIR
-
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 import io
 import json
@@ -27,7 +27,7 @@ ADJ_VERSION = 3
 DEFAULT_HISTORY_MONTHS = 180
 IST_TZ = ZoneInfo("Asia/Kolkata")
 
-_FETCH_LOCKS: dict[str, threading.Lock] = {}
+_FETCH_LOCKS: dict[str, tuple[threading.Lock, int]] = {}
 _FETCH_LOCKS_GUARD = threading.Lock()
 _MAX_FETCH_LOCKS = 256
 
@@ -208,26 +208,30 @@ def normalize_symbol(symbol: str) -> str:
     return clean
 
 
-def _get_fetch_lock(key: str) -> threading.Lock:
+@contextmanager
+def _fetch_lock(key: str):
     with _FETCH_LOCKS_GUARD:
-        lock = _FETCH_LOCKS.get(key)
+        entry = _FETCH_LOCKS.get(key)
 
-        if lock is None:
-            if len(_FETCH_LOCKS) >= _MAX_FETCH_LOCKS:
-                # Remove unused locks only; never remove an active lock.
-                for existing_key, existing_lock in list(_FETCH_LOCKS.items()):
-                    if not existing_lock.locked():
-                        del _FETCH_LOCKS[existing_key]
-
-                    if len(_FETCH_LOCKS) < _MAX_FETCH_LOCKS:
-                        break
-
-            # If all locks are active, allow temporary growth rather
-            # than creating duplicate locks for an existing key.
+        if entry is None:
             lock = threading.Lock()
-            _FETCH_LOCKS[key] = lock
+            _FETCH_LOCKS[key] = (lock, 1)
+        else:
+            lock, users = entry
+            _FETCH_LOCKS[key] = (lock, users + 1)
 
-        return lock
+    try:
+        with lock:
+            yield
+    finally:
+        with _FETCH_LOCKS_GUARD:
+            current_lock, users = _FETCH_LOCKS[key]
+
+            if current_lock is lock:
+                if users == 1:
+                    del _FETCH_LOCKS[key]
+                else:
+                    _FETCH_LOCKS[key] = (lock, users - 1)
 
 
 def _slugify(name: str) -> str:
@@ -473,8 +477,7 @@ def _get_15y_daily_cached(
     label: str,
     closed_sessions: bool = True,
 ) -> pd.DataFrame:
-    lock = _get_fetch_lock(str(cache_file.resolve()))
-    with lock:
+    with _fetch_lock(str(cache_file.resolve())):
         now_ist = datetime.now(IST_TZ)
         today_ist = now_ist.date()
         history_months = _get_history_months()
