@@ -43,6 +43,8 @@ const state = {
 
 let seriesMarkersPlugin = null;
 
+let chartLoadRequestId = 0;
+
 // --- Top-Left Stock Full Name & Eye Toggle ---
 const stockFullNameEl = document.getElementById("stock-full-name");
 const toggleStockNameBtn = document.getElementById("toggle-stock-name-btn");
@@ -2800,6 +2802,7 @@ function syncIndicatorState() {
 }
 
 async function loadChart() {
+  const requestId = ++chartLoadRequestId;
   const symbolAtRequestStart = state.currentSymbol.toUpperCase();
   document.getElementById("status").textContent = `Loading ${symbolAtRequestStart} (${state.currentTF})...`;
   resolveStockFullName(symbolAtRequestStart);
@@ -2819,7 +2822,11 @@ async function loadChart() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(state.activeIndicators),
   });
+  if (requestId !== chartLoadRequestId) return;
+
   const data = await res.json();
+
+  if (requestId !== chartLoadRequestId) return;
 
   if (data.name || data.company_name || data.stock_name) {
     resolveStockFullName(symbolAtRequestStart, data.name || data.company_name || data.stock_name);
@@ -2983,6 +2990,7 @@ async function loadChart() {
   renderCrosshairReadout(null);
   resizeDrawingCanvas();
   await loadSymbolDrawings(symbolAtRequestStart);
+  if (requestId !== chartLoadRequestId) return;
 
   requestAnimationFrame(() => {
     applySubPaneHeights();
