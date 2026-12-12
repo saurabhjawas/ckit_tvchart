@@ -45,31 +45,31 @@
       },
       "series_style": {
         "ma1": {
-          "color": "#EE4B2B",
+          "color": "#FF2800",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma2": {
-          "color": "#999999",
+          "color": "#FFFF00",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma3": {
-          "color": "#6900A5",
+          "color": "#A000FF",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma4": {
-          "color": "#008000",
+          "color": "#00B400",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma5": {
-          "color": "#0096FF",
+          "color": "#00FFFF",
           "opacity": 100,
           "lineWidth": 1,
           "lineStyle": 0

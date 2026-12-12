@@ -1,9 +1,18 @@
 
 export function hexToRgba(hex, opacityPct) {
   const clean = (hex || "#2962FF").replace("#", "");
-  const r = parseInt(clean.substring(0, 2), 16) || 41;
-  const g = parseInt(clean.substring(2, 4), 16) || 98;
-  const b = parseInt(clean.substring(4, 6), 16) || 255;
+
+  const channels = [
+    parseInt(clean.substring(0, 2), 16),
+    parseInt(clean.substring(2, 4), 16),
+    parseInt(clean.substring(4, 6), 16),
+  ];
+
+  const fallback = [41, 98, 255];
+  const [r, g, b] = channels.map((value, index) =>
+    Number.isNaN(value) ? fallback[index] : value
+  );
+
   const a = Math.max(0, Math.min(1, Number(opacityPct) / 100));
   return `rgba(${r}, ${g}, ${b}, ${a})`;
 }
