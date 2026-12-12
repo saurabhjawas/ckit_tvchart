@@ -15,6 +15,8 @@ import { distToSegmentSq } from "./js/chart/geometry.js";
 import {
   FIB_LEVELS,
   TOOL_LABELS,
+  drawingHasShadedArea,
+  drawingSupportsText,
 } from "./js/chart/drawing-config.js";
 
 function escapeHtml(value) {
@@ -1275,14 +1277,6 @@ let isSyncingPopover = false;
 function getSelectedDrawing() {
   if (!state.selectedDrawingId) return null;
   return state.drawings.find(d => d.id === state.selectedDrawingId) || null;
-}
-
-function drawingHasShadedArea(drwType) {
-  return drwType === "rect" || drwType === "channel" || drwType === "measure" || drwType === "pricerange";
-}
-
-function drawingSupportsText(drwType) {
-  return drwType === "text";
 }
 
 function syncDrawingPopover() {

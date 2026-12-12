@@ -22,3 +22,12 @@ export const TOOL_LABELS = {
   brush: "Brush",
   text: "Text Note",
 };
+
+
+export function drawingHasShadedArea(drwType) {
+  return drwType === "rect" || drwType === "channel" || drwType === "measure" || drwType === "pricerange";
+}
+
+export function drawingSupportsText(drwType) {
+  return drwType === "text";
+}
