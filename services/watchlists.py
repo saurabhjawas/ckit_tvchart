@@ -12,6 +12,7 @@ WATCHLISTS_FILE = DATA_DIR / "watchlists.json"
 MAX_WATCHLISTS = 10
 VALID_FLAGS = {"", "A", "B", "C", "D", "E"}
 CSV_HEADER_TOKENS = {"SYMBOL", "TICKER", "STOCK", "TRADINGSYMBOL", "NSE_SYMBOL"}
+MAX_CSV_ROWS = 10_000
 
 _IO_LOCK = threading.Lock()
 
@@ -171,14 +172,25 @@ def import_watchlist_csv_bytes(wl_id: str, raw_bytes: bytes, flag: str = "") -> 
 
     text = raw_bytes.decode("utf-8-sig", errors="ignore")
     candidate_tickers: list[str] = []
+
     for idx, line in enumerate(text.splitlines()):
+        if idx >= MAX_CSV_ROWS:
+            raise HTTPException(
+                status_code=413,
+                detail=f"CSV exceeds the maximum allowed limit of {MAX_CSV_ROWS} rows",
+            )
+
         cell = line.split(",")[0].strip().strip('"').strip("'").upper()
+
         if cell.endswith(".NS"):
             cell = cell[:-3].strip()
+
         if not cell:
             continue
+
         if idx == 0 and cell in CSV_HEADER_TOKENS:
             continue
+
         candidate_tickers.append(cell)
 
     with _IO_LOCK:

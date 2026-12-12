@@ -1,4 +1,5 @@
 from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import HTTPException
 
 from services.watchlists import (
     CreateWatchlistRequest,
@@ -47,7 +48,24 @@ async def import_watchlist_csv(
     file: UploadFile = File(...),
     flag: str = Form(""),
 ):
-    return import_watchlist_csv_bytes(wl_id, await file.read(), flag)
+    MAX_CSV_UPLOAD_BYTES = 5 * 1024 * 1024
+
+    content = bytearray()
+
+    while True:
+        chunk = await file.read(64 * 1024)
+        if not chunk:
+            break
+
+        content.extend(chunk)
+
+        if len(content) > MAX_CSV_UPLOAD_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail="CSV upload exceeds the maximum allowed size of 5 MB",
+            )
+
+    return import_watchlist_csv_bytes(wl_id, bytes(content), flag)
 
 
 @router.delete("/api/watchlists/{wl_id}/stocks/{symbol}")
