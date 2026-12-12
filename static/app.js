@@ -35,7 +35,7 @@ import {
   snapTimeToBar,
   getWrapperPointerPos
 } from "./js/drawings/coordinates.js";
-
+import { renderStockNameOverlay } from "./js/ui/stock-name.js";
 
 
 let seriesMarkersPlugin = null;
@@ -49,16 +49,16 @@ const eyeIconOpen = document.getElementById("eye-icon-open");
 const eyeIconClosed = document.getElementById("eye-icon-closed");
 const mainCrosshairLegendEl = document.getElementById("main-crosshair-legend");
 
-function renderStockNameOverlay() {
-  stockFullNameEl.textContent = state.currentStockName || state.currentSymbol;
-  stockFullNameEl.classList.toggle("hidden-name", !state.isStockNameVisible);
-  eyeIconOpen.style.display = state.isStockNameVisible ? "block" : "none";
-  eyeIconClosed.style.display = state.isStockNameVisible ? "none" : "block";
-}
-
 toggleStockNameBtn.addEventListener("click", () => {
   state.isStockNameVisible = !state.isStockNameVisible;
-  renderStockNameOverlay();
+  renderStockNameOverlay({
+    stockFullNameEl,
+    eyeIconOpen,
+    eyeIconClosed,
+    currentStockName: state.currentStockName,
+    currentSymbol: state.currentSymbol,
+    isStockNameVisible: state.isStockNameVisible,
+  });
 });
 
 async function resolveStockFullName(symbol, fallbackName = null) {
@@ -67,7 +67,14 @@ async function resolveStockFullName(symbol, fallbackName = null) {
   if (fallbackName) {
     state.symbolNameCache[sym] = fallbackName;
     state.currentStockName = fallbackName;
-    renderStockNameOverlay();
+    renderStockNameOverlay({
+      stockFullNameEl,
+      eyeIconOpen,
+      eyeIconClosed,
+      currentStockName: state.currentStockName,
+      currentSymbol: state.currentSymbol,
+      isStockNameVisible: state.isStockNameVisible,
+    });
     return;
   }
   if (state.symbolNameCache[sym]) {
@@ -76,7 +83,14 @@ async function resolveStockFullName(symbol, fallbackName = null) {
     return;
   }
   state.currentStockName = sym;
-  renderStockNameOverlay();
+  renderStockNameOverlay({
+    stockFullNameEl,
+    eyeIconOpen,
+    eyeIconClosed,
+    currentStockName: state.currentStockName,
+    currentSymbol: state.currentSymbol,
+    isStockNameVisible: state.isStockNameVisible,
+  });
   try {
     const res = await apiFetch(`/api/symbols?q=${encodeURIComponent(sym)}`);
     if (res.ok) {
@@ -86,7 +100,14 @@ async function resolveStockFullName(symbol, fallbackName = null) {
       state.symbolNameCache[sym] = resolved;
       if (state.currentSymbol.toUpperCase() === sym) {
         state.currentStockName = resolved;
-        renderStockNameOverlay();
+        renderStockNameOverlay({
+          stockFullNameEl,
+          eyeIconOpen,
+          eyeIconClosed,
+          currentStockName: state.currentStockName,
+          currentSymbol: state.currentSymbol,
+          isStockNameVisible: state.isStockNameVisible,
+        });
       }
     }
   } catch (_) {
@@ -2767,7 +2788,14 @@ document.querySelectorAll("#tf-buttons button").forEach(btn => {
 (async () => {
   await loadAppConfig();
   applyPreIndicatorConfig();
-  renderStockNameOverlay();
+  renderStockNameOverlay({
+    stockFullNameEl,
+    eyeIconOpen,
+    eyeIconClosed,
+    currentStockName: state.currentStockName,
+    currentSymbol: state.currentSymbol,
+    isStockNameVisible: state.isStockNameVisible,
+  });
   resizeDrawingCanvas();
   await loadWatchlists();
   await initIndicators();
