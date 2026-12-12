@@ -2841,16 +2841,61 @@ async function loadChart() {
     timeframe: state.currentTF,
     closed_sessions: String(state.closedSessions),
   });
-  const res = await fetch(`/api/chart/${encodeURIComponent(symbolAtRequestStart)}?${params.toString()}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(state.activeIndicators),
-  });
-  if (requestId !== chartLoadRequestId) return;
 
-  const data = await res.json();
+  let data;
 
-  if (requestId !== chartLoadRequestId) return;
+  try {
+    const res = await fetch(
+      `/api/chart/${encodeURIComponent(symbolAtRequestStart)}?${params.toString()}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(state.activeIndicators),
+      }
+    );
+
+    if (requestId !== chartLoadRequestId) return;
+
+    if (!res.ok) {
+      let errorMessage = `Chart request failed (${res.status})`;
+
+      try {
+        const errorData = await res.json();
+        if (errorData.detail) {
+          errorMessage = errorData.detail;
+        }
+      } catch (_) {
+        // Keep the HTTP status message.
+      }
+
+      throw new Error(errorMessage);
+    }
+
+    data = await res.json();
+
+    if (requestId !== chartLoadRequestId) return;
+
+    if (!data || typeof data !== "object" || !Array.isArray(data.candles)) {
+      throw new Error("Invalid chart data received from server");
+    }
+
+    if (!Array.isArray(data.volumes)) {
+      data.volumes = [];
+    }
+
+    if (!Array.isArray(data.indicators)) {
+      data.indicators = [];
+    }
+  } catch (err) {
+    if (requestId !== chartLoadRequestId) return;
+
+    console.error("Chart loading failed:", err);
+
+    document.getElementById("status").textContent =
+      `Failed to load ${symbolAtRequestStart}: ${err.message || "Unknown error"}`;
+
+    return;
+  }
 
   if (data.name || data.company_name || data.stock_name) {
     resolveStockFullName(symbolAtRequestStart, data.name || data.company_name || data.stock_name);
