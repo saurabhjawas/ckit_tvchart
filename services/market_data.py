@@ -19,11 +19,9 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 DATA_DIR.mkdir(exist_ok=True)
 
-CONFIG_FILE = BASE_DIR / "config.json"
 SYMBOLS_CACHE = DATA_DIR / "nse_symbols.json"
 ADJ_VERSION = 3
 DEFAULT_HISTORY_MONTHS = 180
