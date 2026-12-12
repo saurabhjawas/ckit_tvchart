@@ -22,5 +22,4 @@ def load_app_config() -> dict[str, Any]:
     except (json.JSONDecodeError, OSError) as exc:
         logger.exception("Failed to load configuration: %s", exc)
         return {}
-    except Exception:
-        return {}
+
