@@ -1,4 +1,5 @@
 import { state } from "./js/core/state.js";
+import { apiFetch } from "./js/core/api.js";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -49,7 +50,7 @@ async function resolveStockFullName(symbol, fallbackName = null) {
   state.currentStockName = sym;
   renderStockNameOverlay();
   try {
-    const res = await fetch(`/api/symbols?q=${encodeURIComponent(sym)}`);
+    const res = await apiFetch(`/api/symbols?q=${encodeURIComponent(sym)}`);
     if (res.ok) {
       const items = await res.json();
       const exact = items.find(i => (i.symbol || "").toUpperCase() === sym);
@@ -116,7 +117,7 @@ toggleClosedSessionsBtn.addEventListener("click", () => {
 // --- Config File Loader & Application ---
 async function loadAppConfig() {
   try {
-    const res = await fetch("/api/config");
+    const res = await apiFetch("/api/config");
     if (res.ok) {
       const cfg = await res.json();
       state.appConfig = cfg && typeof cfg === "object" ? cfg : {};
@@ -300,7 +301,7 @@ function renderWatchlistsUI() {
 }
 
 async function loadWatchlists() {
-  const res = await fetch("/api/watchlists");
+  const res = await apiFetch("/api/watchlists");
   state.watchlistState = await res.json();
   renderWatchlistsUI();
 }
@@ -308,7 +309,7 @@ async function loadWatchlists() {
 document.getElementById("wl-select").addEventListener("change", async (e) => {
   const wlId = e.target.value;
   document.getElementById("wl-csv-status").textContent = "";
-  const res = await fetch(`/api/watchlists/${encodeURIComponent(wlId)}/select`, { method: "POST" });
+  const res = await apiFetch(`/api/watchlists/${encodeURIComponent(wlId)}/select`, { method: "POST" });
   if (res.ok) {
     state.watchlistState = await res.json();
     renderWatchlistsUI();
@@ -319,7 +320,7 @@ document.getElementById("wl-new-btn").addEventListener("click", async () => {
   const nextIdx = state.watchlistState.watchlists.length + 1;
   const name = prompt("Enter watchlist name:", `Watchlist ${nextIdx}`);
   if (name === null) return;
-  const res = await fetch("/api/watchlists", {
+  const res = await apiFetch("/api/watchlists", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: name.trim() || `Watchlist ${nextIdx}` }),
@@ -338,7 +339,7 @@ document.getElementById("wl-rename-btn").addEventListener("click", async () => {
   if (!activeWl) return;
   const name = prompt("Rename watchlist:", activeWl.name);
   if (name === null || !name.trim()) return;
-  const res = await fetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}`, {
+  const res = await apiFetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: name.trim() }),
@@ -357,7 +358,7 @@ async function addStockToActiveWatchlist(symbolOverride = null) {
   const sym = (symbolOverride || inputEl.value).trim().toUpperCase();
   if (!sym) return;
 
-  const res = await fetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}/stocks`, {
+  const res = await apiFetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}/stocks`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ symbol: sym, flag: flagEl.value }),
@@ -396,7 +397,7 @@ csvFileInput.addEventListener("change", async (e) => {
   formData.append("file", file);
   formData.append("flag", selectedFlag);
 
-  const res = await fetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}/import-csv`, {
+  const res = await apiFetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}/import-csv`, {
     method: "POST",
     body: formData,
   });
@@ -433,7 +434,7 @@ wlAddInput.addEventListener("input", () => {
 
   wlDebounce = setTimeout(async () => {
     try {
-      const res = await fetch(`/api/symbols?q=${encodeURIComponent(q)}`);
+      const res = await apiFetch(`/api/symbols?q=${encodeURIComponent(q)}`);
 
       if (!res.ok) return;
 
@@ -491,7 +492,7 @@ document.getElementById("wl-stocks-list").addEventListener("click", async (e) =>
   const remBtn = e.target.closest(".wl-remove-btn");
   if (remBtn) {
     const sym = remBtn.dataset.sym;
-    const res = await fetch(
+    const res = await apiFetch(
       `/api/watchlists/${encodeURIComponent(activeWl.id)}/stocks/${encodeURIComponent(sym)}`,
       { method: "DELETE" }
     );
@@ -509,7 +510,7 @@ document.getElementById("wl-stocks-list").addEventListener("change", async (e) =
   if (!activeWl) return;
 
   const sym = flagSel.dataset.sym;
-  const res = await fetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}/stocks`, {
+  const res = await apiFetch(`/api/watchlists/${encodeURIComponent(activeWl.id)}/stocks`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ symbol: sym, flag: flagSel.value }),
@@ -2032,7 +2033,7 @@ async function loadSymbolDrawings(symbol) {
   const cleanSym = (symbol || state.currentSymbol || "").toUpperCase();
   if (!cleanSym) return;
   try {
-    const res = await fetch(`/api/drawings/${encodeURIComponent(cleanSym)}`);
+    const res = await apiFetch(`/api/drawings/${encodeURIComponent(cleanSym)}`);
     if (!res.ok) return;
     const payload = await res.json();
     if (state.currentSymbol.toUpperCase() !== cleanSym) return;
@@ -2050,7 +2051,7 @@ async function loadSymbolDrawings(symbol) {
 
 async function persistCreateDrawing(drawingObj) {
   const sym = state.currentSymbol.toUpperCase();
-  const res = await fetch(`/api/drawings/${encodeURIComponent(sym)}`, {
+  const res = await apiFetch(`/api/drawings/${encodeURIComponent(sym)}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -2076,7 +2077,7 @@ async function persistCreateDrawing(drawingObj) {
 
 async function persistUpdateDrawing(drawingId, patch) {
   const sym = state.currentSymbol.toUpperCase();
-  const res = await fetch(
+  const res = await apiFetch(
     `/api/drawings/${encodeURIComponent(sym)}/${encodeURIComponent(drawingId)}`,
     {
       method: "PATCH",
@@ -2096,7 +2097,7 @@ async function persistUpdateDrawing(drawingId, patch) {
 
 async function persistDeleteDrawing(drawingId) {
   const sym = state.currentSymbol.toUpperCase();
-  const res = await fetch(
+  const res = await apiFetch(
     `/api/drawings/${encodeURIComponent(sym)}/${encodeURIComponent(drawingId)}`,
     { method: "DELETE" }
   );
@@ -2114,7 +2115,7 @@ async function persistDeleteDrawing(drawingId) {
 
 async function persistClearAllDrawings() {
   const sym = state.currentSymbol.toUpperCase();
-  const res = await fetch(`/api/drawings/${encodeURIComponent(sym)}`, {
+  const res = await apiFetch(`/api/drawings/${encodeURIComponent(sym)}`, {
     method: "DELETE",
   });
   if (res.ok) {
@@ -2693,7 +2694,7 @@ function renderStyleBlock(indId, subId, titleLabel, def, uidSuffix) {
 }
 
 async function initIndicators() {
-  const res = await fetch("/api/indicators");
+  const res = await apiFetch("/api/indicators");
   state.indicatorMeta = await res.json();
   const indConfigMap = (state.appConfig && state.appConfig.indicators) || {};
   const list = document.getElementById("indicator-list");
@@ -2813,7 +2814,7 @@ async function loadChart() {
   let data;
 
   try {
-    const res = await fetch(
+    const res = await apiFetch(
       `/api/chart/${encodeURIComponent(symbolAtRequestStart)}?${params.toString()}`,
       {
         method: "POST",
@@ -3066,7 +3067,7 @@ searchInput.addEventListener("input", () => {
 
   debounceTimer = setTimeout(async () => {
     try {
-      const res = await fetch(`/api/symbols?q=${encodeURIComponent(q)}`);
+      const res = await apiFetch(`/api/symbols?q=${encodeURIComponent(q)}`);
 
       if (!res.ok) return;
 
