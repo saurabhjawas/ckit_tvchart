@@ -23,6 +23,7 @@ import { VOLUME_SCALE_ID } from "./js/chart/constants.js";
 import { getChartThemeOptions } from "./js/chart/theme.js";
 import { getActiveWatchlist } from "./js/watchlist/utils.js";
 import { getSelectedDrawing } from "./js/drawings/utils.js";
+import { renderParamControl } from "./js/indicators/controls.js";
 
 let seriesMarkersPlugin = null;
 
@@ -2416,51 +2417,6 @@ chartsWrapperEl.addEventListener("pointerup", () => {
 });
 document.getElementById("vol-opacity").addEventListener("input", renderVolumeAndMA);
 document.getElementById("vol-ma-color").addEventListener("input", renderVolumeAndMA);
-
-function renderParamControl(indId, pKey, pCfg, defaultOverride = undefined) {
-  const labelText = escapeHtml(pCfg.label || pKey);
-  const safeIndId = escapeHtml(indId);
-  const safePKey = escapeHtml(pKey);
-  const effectiveVal = defaultOverride !== undefined ? defaultOverride : pCfg.default;
-
-  if (pCfg.type === "bool") {
-    const checked = effectiveVal ? "checked" : "";
-    return `
-      <div class="param-row">
-        <label>${labelText}</label>
-        <input type="checkbox" ${checked}
-               data-ind="${safeIndId}" data-param="${safePKey}" data-dtype="bool" class="ind-param" />
-      </div>`;
-  }
-
-  if (pCfg.type === "select") {
-    const optionsHtml = (pCfg.options || [])
-      .map(opt => {
-        const val = typeof opt === "object" ? opt.value : opt;
-        const lbl = typeof opt === "object" ? opt.label : opt;
-        const selected = String(val) === String(effectiveVal) ? "selected" : "";
-        return `<option value="${escapeHtml(val)}" ${selected}>${escapeHtml(lbl)}</option>`;
-      })
-      .join("");
-
-    return `
-      <div class="param-row">
-        <label>${labelText}</label>
-        <select data-ind="${safeIndId}" data-param="${safePKey}" data-dtype="select" class="ind-param">
-          ${optionsHtml}
-        </select>
-      </div>`;
-  }
-
-  return `
-    <div class="param-row">
-      <label>${labelText}</label>
-      <input type="number"
-             value="${escapeHtml(effectiveVal)}"
-             min="${escapeHtml(pCfg.min ?? '')}" max="${escapeHtml(pCfg.max ?? '')}"
-             data-ind="${safeIndId}" data-param="${safePKey}" data-dtype="int" class="ind-param" />
-    </div>`;
-}
 
 function renderStyleBlock(indId, subId, titleLabel, def, uidSuffix) {
   const safeIndId = escapeHtml(indId);
