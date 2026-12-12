@@ -46,31 +46,31 @@
       "series_style": {
         "ma1": {
           "color": "#FF0000",
-          "opacity": 100,
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma2": {
           "color": "#FFFF00",
-          "opacity": 100,
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma3": {
           "color": "#B400FF",
-          "opacity": 100,
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma4": {
           "color": "#00FF00",
-          "opacity": 100,
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma5": {
           "color": "#00FFFF",
-          "opacity": 100,
+          "opacity": 60,
           "lineWidth": 1,
           "lineStyle": 0
         }
@@ -102,13 +102,13 @@
         "top": {
           "color": "#26a69a",
           "opacity": 30,
-          "lineWidth": 4,
+          "lineWidth": 3,
           "lineStyle": 0
         },
         "bottom": {
           "color": "#ef5350",
-          "opacity": 30,
-          "lineWidth": 4,
+          "opacity": 35,
+          "lineWidth": 3,
           "lineStyle": 0
         }
       }
