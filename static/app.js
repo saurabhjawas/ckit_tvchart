@@ -22,6 +22,7 @@ import {
 import { VOLUME_SCALE_ID } from "./js/chart/constants.js";
 import { getChartThemeOptions } from "./js/chart/theme.js";
 import { getActiveWatchlist } from "./js/watchlist/utils.js";
+import { getSelectedDrawing } from "./js/drawings/utils.js";
 
 let seriesMarkersPlugin = null;
 
@@ -1225,13 +1226,8 @@ const propsDeleteBtn = document.getElementById("props-delete-btn");
 
 let isSyncingPopover = false;
 
-function getSelectedDrawing() {
-  if (!state.selectedDrawingId) return null;
-  return state.drawings.find(d => d.id === state.selectedDrawingId) || null;
-}
-
 function syncDrawingPopover() {
-  const drw = getSelectedDrawing();
+  const drw = getSelectedDrawing(state.drawings, state.selectedDrawingId);
   if (!drw) {
     propsPopover.classList.add("hidden");
     return;
@@ -1966,7 +1962,7 @@ propsCloseBtn.addEventListener("click", () => {
 
 async function applyPopoverChangesToSelected(shouldPersist = true) {
   if (isSyncingPopover) return;
-  const drw = getSelectedDrawing();
+  const drw = getSelectedDrawing(state.drawings, state.selectedDrawingId);
   if (!drw) return;
 
   const lineOp = Number(propLineOpacityEl.value);
