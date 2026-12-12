@@ -298,8 +298,7 @@ def create_drawing(symbol: str, req: CreateDrawingRequest) -> dict[str, Any]:
         updated_at=now_iso,
     ).model_dump()
 
-    lock = _get_symbol_lock(clean_symbol)
-    with lock:
+    with _symbol_lock(clean_symbol):
         payload = _read_symbol_payload_unlocked(clean_symbol)
         if len(payload["drawings"]) >= MAX_DRAWINGS_PER_SYMBOL:
             raise HTTPException(
@@ -321,8 +320,7 @@ def update_drawing(
     clean_symbol = normalize_symbol(symbol)
     clean_id = _validate_drawing_id(drawing_id)
 
-    lock = _get_symbol_lock(clean_symbol)
-    with lock:
+    with _symbol_lock(clean_symbol):
         payload = _read_symbol_payload_unlocked(clean_symbol)
         target_idx = next(
             (i for i, d in enumerate(payload["drawings"]) if d.get("id") == clean_id),
@@ -395,8 +393,7 @@ def replace_all_drawings(symbol: str, req: ReplaceDrawingsRequest) -> dict[str, 
         )
 
     payload = {"symbol": clean_symbol, "drawings": normalized_items}
-    lock = _get_symbol_lock(clean_symbol)
-    with lock:
+    with _symbol_lock(clean_symbol):
         _write_symbol_payload_unlocked(clean_symbol, payload)
 
     return payload
@@ -406,8 +403,7 @@ def delete_drawing(symbol: str, drawing_id: str) -> dict[str, Any]:
     clean_symbol = normalize_symbol(symbol)
     clean_id = _validate_drawing_id(drawing_id)
 
-    lock = _get_symbol_lock(clean_symbol)
-    with lock:
+    with _symbol_lock(clean_symbol):
         payload = _read_symbol_payload_unlocked(clean_symbol)
         before_len = len(payload["drawings"])
         payload["drawings"] = [
@@ -425,8 +421,7 @@ def clear_drawings(symbol: str, timeframe: Optional[str] = None) -> dict[str, An
     if timeframe is not None and timeframe not in VALID_TIMEFRAMES:
         raise HTTPException(status_code=400, detail="Invalid timeframe. Use D, W, or M.")
 
-    lock = _get_symbol_lock(clean_symbol)
-    with lock:
+    with _symbol_lock(clean_symbol):
         payload = _read_symbol_payload_unlocked(clean_symbol)
         if timeframe is None:
             payload["drawings"] = []
