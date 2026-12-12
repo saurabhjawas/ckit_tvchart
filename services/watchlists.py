@@ -50,28 +50,32 @@ def _save_watchlists_unlocked(payload: dict[str, Any]) -> None:
     atomic_write_text(WATCHLISTS_FILE, json.dumps(payload, indent=2))
 
 
+def _load_watchlists_unlocked() -> dict[str, Any]:
+    if not WATCHLISTS_FILE.exists():
+        payload = _default_watchlists_payload()
+        _save_watchlists_unlocked(payload)
+        return payload
+    try:
+        data = json.loads(WATCHLISTS_FILE.read_text(encoding="utf-8"))
+        wls = data.get("watchlists") or []
+        if not wls:
+            payload = _default_watchlists_payload()
+            _save_watchlists_unlocked(payload)
+            return payload
+        wls = wls[:MAX_WATCHLISTS]
+        active_id = data.get("active_id")
+        if not any(w["id"] == active_id for w in wls):
+            active_id = wls[0]["id"]
+        return {"active_id": active_id, "watchlists": wls}
+    except Exception:
+        payload = _default_watchlists_payload()
+        _save_watchlists_unlocked(payload)
+        return payload
+
+
 def load_watchlists() -> dict[str, Any]:
     with _IO_LOCK:
-        if not WATCHLISTS_FILE.exists():
-            payload = _default_watchlists_payload()
-            _save_watchlists_unlocked(payload)
-            return payload
-        try:
-            data = json.loads(WATCHLISTS_FILE.read_text(encoding="utf-8"))
-            wls = data.get("watchlists") or []
-            if not wls:
-                payload = _default_watchlists_payload()
-                _save_watchlists_unlocked(payload)
-                return payload
-            wls = wls[:MAX_WATCHLISTS]
-            active_id = data.get("active_id")
-            if not any(w["id"] == active_id for w in wls):
-                active_id = wls[0]["id"]
-            return {"active_id": active_id, "watchlists": wls}
-        except Exception:
-            payload = _default_watchlists_payload()
-            _save_watchlists_unlocked(payload)
-            return payload
+        return _load_watchlists_unlocked()
 
 
 def _save_watchlists(payload: dict[str, Any]) -> None:
@@ -96,72 +100,73 @@ def _validate_flag(flag: str) -> str:
 
 
 def create_watchlist(name: str) -> dict[str, Any]:
-    data = load_watchlists()
-    if len(data["watchlists"]) >= MAX_WATCHLISTS:
-        raise HTTPException(
-            status_code=400, detail=f"Maximum of {MAX_WATCHLISTS} watchlists allowed"
-        )
-    existing_nums = []
-    for w in data["watchlists"]:
-        if w["id"].startswith("wl_") and w["id"][3:].isdigit():
-            existing_nums.append(int(w["id"][3:]))
-    next_num = 1
-    while next_num in existing_nums:
-        next_num += 1
+    with _IO_LOCK:
+        data = _load_watchlists_unlocked()
+        if len(data["watchlists"]) >= MAX_WATCHLISTS:
+            raise HTTPException(
+                status_code=400, detail=f"Maximum of {MAX_WATCHLISTS} watchlists allowed"
+            )
+        existing_nums = []
+        for w in data["watchlists"]:
+            if w["id"].startswith("wl_") and w["id"][3:].isdigit():
+                existing_nums.append(int(w["id"][3:]))
+        next_num = 1
+        while next_num in existing_nums:
+            next_num += 1
 
-    new_id = f"wl_{next_num}"
-    clean_name = name.strip() or f"Watchlist {next_num}"
-    data["watchlists"].append({"id": new_id, "name": clean_name, "stocks": []})
-    data["active_id"] = new_id
-    _save_watchlists(data)
-    return data
+        new_id = f"wl_{next_num}"
+        clean_name = name.strip() or f"Watchlist {next_num}"
+        data["watchlists"].append({"id": new_id, "name": clean_name, "stocks": []})
+        data["active_id"] = new_id
+        _save_watchlists_unlocked(data)
+        return data
 
 
 def rename_watchlist(wl_id: str, name: str) -> dict[str, Any]:
-    data = load_watchlists()
-    wl = _find_watchlist(data, wl_id)
-    clean_name = name.strip()
-    if clean_name:
-        wl["name"] = clean_name
-    data["active_id"] = wl_id
-    _save_watchlists(data)
-    return data
+    with _IO_LOCK:
+        data = _load_watchlists_unlocked()
+        wl = _find_watchlist(data, wl_id)
+        clean_name = name.strip()
+        if clean_name:
+            wl["name"] = clean_name
+        data["active_id"] = wl_id
+        _save_watchlists_unlocked(data)
+        return data
 
 
 def select_watchlist(wl_id: str) -> dict[str, Any]:
-    data = load_watchlists()
-    _find_watchlist(data, wl_id)
-    data["active_id"] = wl_id
-    _save_watchlists(data)
-    return data
+    with _IO_LOCK:
+        data = _load_watchlists_unlocked()
+        _find_watchlist(data, wl_id)
+        data["active_id"] = wl_id
+        _save_watchlists_unlocked(data)
+        return data
 
 
 def upsert_watchlist_stock(wl_id: str, symbol: str, flag: str = "") -> dict[str, Any]:
     sym = normalize_symbol(symbol)
     clean_flag = _validate_flag(flag)
 
-    data = load_watchlists()
-    wl = _find_watchlist(data, wl_id)
+    with _IO_LOCK:
+        data = _load_watchlists_unlocked()
+        wl = _find_watchlist(data, wl_id)
 
-    for item in wl["stocks"]:
-        if item["symbol"].upper() == sym:
-            item["symbol"] = sym
-            item["flag"] = clean_flag
-            data["active_id"] = wl_id
-            _save_watchlists(data)
-            return data
+        for item in wl["stocks"]:
+            if item["symbol"].upper() == sym:
+                item["symbol"] = sym
+                item["flag"] = clean_flag
+                data["active_id"] = wl_id
+                _save_watchlists_unlocked(data)
+                return data
 
-    wl["stocks"].append({"symbol": sym, "flag": clean_flag})
-    data["active_id"] = wl_id
-    _save_watchlists(data)
-    return data
+        wl["stocks"].append({"symbol": sym, "flag": clean_flag})
+        data["active_id"] = wl_id
+        _save_watchlists_unlocked(data)
+        return data
 
 
 def import_watchlist_csv_bytes(wl_id: str, raw_bytes: bytes, flag: str = "") -> dict[str, Any]:
     clean_flag = _validate_flag(flag)
-
-    data = load_watchlists()
-    wl = _find_watchlist(data, wl_id)
     valid_symbols = valid_nse_symbol_set()
 
     text = raw_bytes.decode("utf-8-sig", errors="ignore")
@@ -176,44 +181,49 @@ def import_watchlist_csv_bytes(wl_id: str, raw_bytes: bytes, flag: str = "") -> 
             continue
         candidate_tickers.append(cell)
 
-    existing_by_sym = {item["symbol"].upper(): item for item in wl["stocks"]}
-    added_count = 0
-    ignored_count = 0
-    seen_in_csv: set[str] = set()
+    with _IO_LOCK:
+        data = _load_watchlists_unlocked()
+        wl = _find_watchlist(data, wl_id)
 
-    for sym in candidate_tickers:
-        if sym in seen_in_csv:
-            continue
-        seen_in_csv.add(sym)
+        existing_by_sym = {item["symbol"].upper(): item for item in wl["stocks"]}
+        added_count = 0
+        ignored_count = 0
+        seen_in_csv: set[str] = set()
 
-        if sym not in valid_symbols:
-            ignored_count += 1
-            continue
+        for sym in candidate_tickers:
+            if sym in seen_in_csv:
+                continue
+            seen_in_csv.add(sym)
 
-        if sym in existing_by_sym:
-            if clean_flag:
-                existing_by_sym[sym]["flag"] = clean_flag
-        else:
-            new_entry = {"symbol": sym, "flag": clean_flag}
-            wl["stocks"].append(new_entry)
-            existing_by_sym[sym] = new_entry
-            added_count += 1
+            if sym not in valid_symbols:
+                ignored_count += 1
+                continue
 
-    data["active_id"] = wl_id
-    _save_watchlists(data)
+            if sym in existing_by_sym:
+                if clean_flag:
+                    existing_by_sym[sym]["flag"] = clean_flag
+            else:
+                new_entry = {"symbol": sym, "flag": clean_flag}
+                wl["stocks"].append(new_entry)
+                existing_by_sym[sym] = new_entry
+                added_count += 1
 
-    return {
-        "watchlists": data,
-        "added": added_count,
-        "ignored": ignored_count,
-    }
+        data["active_id"] = wl_id
+        _save_watchlists_unlocked(data)
+
+        return {
+            "watchlists": data,
+            "added": added_count,
+            "ignored": ignored_count,
+        }
 
 
 def remove_watchlist_stock(wl_id: str, symbol: str) -> dict[str, Any]:
     sym = normalize_symbol(symbol)
-    data = load_watchlists()
-    wl = _find_watchlist(data, wl_id)
-    wl["stocks"] = [s for s in wl["stocks"] if normalize_symbol(s["symbol"]) != sym]
-    data["active_id"] = wl_id
-    _save_watchlists(data)
-    return data
+    with _IO_LOCK:
+        data = _load_watchlists_unlocked()
+        wl = _find_watchlist(data, wl_id)
+        wl["stocks"] = [s for s in wl["stocks"] if normalize_symbol(s["symbol"]) != sym]
+        data["active_id"] = wl_id
+        _save_watchlists_unlocked(data)
+        return data
