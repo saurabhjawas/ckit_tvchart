@@ -249,32 +249,45 @@ def _effective_target_end_date(now_ist: datetime, closed_sessions: bool) -> tupl
 
 
 def load_nse_symbols():
+    cached_symbols = None
+
     if SYMBOLS_CACHE.exists():
         try:
-            age = datetime.now().timestamp() - SYMBOLS_CACHE.stat().st_mtime
-            if age < 7 * 86400:
-                cached = json.loads(SYMBOLS_CACHE.read_text(encoding="utf-8"))
-                if isinstance(cached, list) and len(cached) > 0:
+            cached = json.loads(SYMBOLS_CACHE.read_text(encoding="utf-8"))
+            if isinstance(cached, list) and cached:
+                cached_symbols = cached
+
+                age = datetime.now().timestamp() - SYMBOLS_CACHE.stat().st_mtime
+                if age < 7 * 86400:
                     return cached
-        except Exception:
+        except (OSError, json.JSONDecodeError):
             pass
 
     url = "https://archives.nseindia.com/content/equities/EQUITY_L.csv"
     headers = {"User-Agent": "Mozilla/5.0"}
+
     try:
         resp = requests.get(url, headers=headers, timeout=10)
         resp.raise_for_status()
         df = pd.read_csv(io.StringIO(resp.text))
+
         symbols = [
-            {"symbol": str(row["SYMBOL"]).strip(), "name": str(row["NAME OF COMPANY"]).strip()}
+            {"symbol": str(row["SYMBOL"]).strip(),
+             "name": str(row["NAME OF COMPANY"]).strip()}
             for _, row in df.iterrows()
-            if pd.notna(row.get("SYMBOL")) and pd.notna(row.get("NAME OF COMPANY"))
+            if pd.notna(row.get("SYMBOL"))
+            and pd.notna(row.get("NAME OF COMPANY"))
         ]
+
         if symbols:
             atomic_write_text(SYMBOLS_CACHE, json.dumps(symbols))
             return symbols
+
     except Exception:
         pass
+
+    if cached_symbols is not None:
+        return cached_symbols
 
     return [
         {"symbol": "RELIANCE", "name": "Reliance Industries Limited"},
