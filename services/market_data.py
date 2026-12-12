@@ -29,7 +29,7 @@ IST_TZ = ZoneInfo("Asia/Kolkata")
 
 _FETCH_LOCKS: dict[str, tuple[threading.Lock, int]] = {}
 _FETCH_LOCKS_GUARD = threading.Lock()
-_MAX_FETCH_LOCKS = 256
+
 
 # Known Yahoo Finance symbols for NSE benchmark indices
 INDEX_TICKER_MAP = {
