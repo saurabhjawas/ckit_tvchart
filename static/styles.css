@@ -476,6 +476,29 @@ aside { width: 340px; background: var(--bg-panel); border-left: 1px solid var(--
 aside.hidden { display: none; }
 .card { background: var(--bg-card); padding: 10px; border-radius: 6px; margin-bottom: 12px; border: 1px solid var(--border-strong); }
 .card-header { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 13px; padding-bottom: 6px; border-bottom: 1px solid var(--border-strong); }
+
+.ind-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ind-reset-btn {
+  padding: 3px 9px;
+  font-size: 11px;
+  color: var(--text-sub);
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ind-reset-btn:hover {
+  color: var(--text-bright);
+  border-color: var(--accent);
+  background: var(--bg-row-selected);
+}
+
 .section-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); margin-top: 8px; margin-bottom: 4px; }
 .sub-label { font-size: 11px; font-weight: 600; color: var(--text-main); margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--border-strong); }
 .param-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; }

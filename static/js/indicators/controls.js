@@ -1,3 +1,4 @@
+
 import { escapeHtml } from "../core/utils.js";
 
 export function renderParamControl(indId, pKey, pCfg, defaultOverride = undefined) {
@@ -86,4 +87,56 @@ export function renderStyleBlock(indId, subId, titleLabel, def, uidSuffix) {
       </select>
     </div>
   `;
+}
+
+export function resetIndicatorControls(card, meta, config = {}) {
+  const params = config.params || {};
+
+  card.querySelectorAll(".ind-param").forEach(input => {
+    const key = input.dataset.param;
+    const defaultValue = Object.prototype.hasOwnProperty.call(params, key)
+      ? params[key]
+      : meta.params?.[key]?.default;
+
+    if (defaultValue === undefined) return;
+
+    if (input.dataset.dtype === "bool") {
+      input.checked = Boolean(defaultValue);
+    } else {
+      input.value = String(defaultValue);
+    }
+  });
+
+  card.querySelector(".ind-toggle").checked =
+    typeof config.enabled === "boolean"
+      ? config.enabled
+      : Boolean(meta.default_enabled);
+
+  card.querySelectorAll(".ind-style").forEach(input => {
+    const subId = input.dataset.sub;
+    const prop = input.dataset.prop;
+
+    let defaults;
+
+    if (subId === "default") {
+      defaults = {
+        ...(meta.default_style || {}),
+        ...(config.style || {}),
+      };
+    } else {
+      defaults = {
+        ...(meta.series_defaults?.[subId] || {}),
+        ...(config.series_style?.[subId] || {}),
+      };
+    }
+
+    if (defaults[prop] === undefined) return;
+
+    input.value = String(defaults[prop]);
+
+    if (prop === "opacity") {
+      const badge = document.getElementById(`op-val-${input.dataset.uid}`);
+      if (badge) badge.textContent = `${defaults[prop]}%`;
+    }
+  });
 }

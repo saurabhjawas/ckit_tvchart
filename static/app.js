@@ -29,6 +29,7 @@ import { getSelectedDrawing } from "./js/drawings/utils.js";
 import {
   renderParamControl,
   renderStyleBlock,
+  resetIndicatorControls,
 } from "./js/indicators/controls.js";
 import { formatImportantConfig } from "./js/indicators/utils.js";
 import {
@@ -2339,9 +2340,11 @@ chartsWrapperEl.addEventListener("pointerup", () => {
 document.getElementById("vol-opacity").addEventListener("input", renderVolumeAndMA);
 document.getElementById("vol-ma-color").addEventListener("input", renderVolumeAndMA);
 
+
 async function initIndicators() {
   const res = await apiFetch("/api/indicators");
   state.indicatorMeta = await res.json();
+
   const indConfigMap = (state.appConfig && state.appConfig.indicators) || {};
   const list = document.getElementById("indicator-list");
   list.innerHTML = "";
@@ -2352,18 +2355,23 @@ async function initIndicators() {
     const paramOverrides = indCfg.params || {};
 
     let paramsHtml = "";
+
     for (const [pKey, pCfg] of Object.entries(meta.params || {})) {
       const overrideVal = Object.prototype.hasOwnProperty.call(paramOverrides, pKey)
         ? paramOverrides[pKey]
         : undefined;
+
       paramsHtml += renderParamControl(id, pKey, pCfg, overrideVal);
     }
 
     let styleHtml = "";
+
     if (meta.series_defaults && Object.keys(meta.series_defaults).length > 0) {
       const subOverrides = indCfg.series_style || {};
+
       for (const [subKey, subDef] of Object.entries(meta.series_defaults)) {
         const mergedSubDef = { ...subDef, ...(subOverrides[subKey] || {}) };
+
         styleHtml += renderStyleBlock(
           id,
           subKey,
@@ -2373,7 +2381,11 @@ async function initIndicators() {
         );
       }
     } else {
-      const mergedStyleDef = { ...(meta.default_style || {}), ...(indCfg.style || {}) };
+      const mergedStyleDef = {
+        ...(meta.default_style || {}),
+        ...(indCfg.style || {}),
+      };
+
       styleHtml = renderStyleBlock(id, "default", null, mergedStyleDef, id);
     }
 
@@ -2383,10 +2395,22 @@ async function initIndicators() {
 
     const card = document.createElement("div");
     card.className = "card";
+
     card.innerHTML = `
       <div class="card-header">
         <span>${escapeHtml(meta.name)}</span>
-        <input type="checkbox" data-ind="${safeId}" class="ind-toggle" ${isDefaultEnabled ? "checked" : ""} />
+        <div class="ind-card-actions">
+          <button type="button"
+                  class="ind-reset-btn"
+                  data-ind="${safeId}"
+                  title="Restore default settings">
+            Reset
+          </button>
+          <input type="checkbox"
+                 data-ind="${safeId}"
+                 class="ind-toggle"
+                 ${isDefaultEnabled ? "checked" : ""} />
+        </div>
       </div>
 
       ${paramsHtml ? `<div class="section-label">Parameters</div>${paramsHtml}` : ""}
@@ -2394,6 +2418,7 @@ async function initIndicators() {
       <div class="section-label">Plot Line Style</div>
       ${styleHtml}
     `;
+
     list.appendChild(card);
   }
 
@@ -2405,17 +2430,40 @@ async function initIndicators() {
   });
 
   document.querySelectorAll(".ind-style").forEach(el => {
-    const eventName = (el.type === "range" || el.type === "color") ? "input" : "change";
+    const eventName = (el.type === "range" || el.type === "color")
+      ? "input"
+      : "change";
+
     el.addEventListener(eventName, (e) => {
       const indId = e.target.dataset.ind;
       const subId = e.target.dataset.sub;
       const uid = e.target.dataset.uid || indId;
+
       if (e.target.dataset.prop === "opacity") {
         const badge = document.getElementById(`op-val-${uid}`);
         if (badge) badge.textContent = `${e.target.value}%`;
       }
+
       applyLiveStyle(indId, subId === "default" ? null : subId);
     });
+  });
+
+  list.addEventListener("click", (e) => {
+    const resetBtn = e.target.closest(".ind-reset-btn");
+    if (!resetBtn) return;
+
+    const indId = resetBtn.dataset.ind;
+    const card = resetBtn.closest(".card");
+    const meta = state.indicatorMeta[indId];
+    const config = indConfigMap[indId] || {};
+
+    if (!card || !meta) return;
+
+    resetIndicatorControls(card, meta, config);
+
+    syncIndicatorState();
+    applyLiveStyle(indId);
+    loadChart();
   });
 
   syncIndicatorState();
