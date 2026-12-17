@@ -8,6 +8,11 @@ export function formatImportantConfig(indId, indObj, activeIndicators, indicator
     return `(${bench}, ${length})`;
   }
 
+  if (indId === "rsi") {
+    const length = params.length ?? metaParams.length?.default ?? 14;
+    return `(${length})`;
+  }
+
   const parts = [];
   for (const [k, cfg] of Object.entries(metaParams)) {
     if (cfg.type === "bool") continue;

@@ -725,14 +725,20 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+
 function rebuildPaneBadges(indicatorsList, activeIds) {
   state.paneBadges = [];
   let nextSubPaneIndex = 1;
+  const paneGroups = new Set();
 
   indicatorsList.forEach((ind, idx) => {
     const indId = ind.id || activeIds[idx];
     const isOverlay = ind.overlay ?? true;
     if (isOverlay) return;
+
+    const paneGroup = ind.paneGroup || indId;
+    if (paneGroups.has(paneGroup)) return;
+    paneGroups.add(paneGroup);
 
     const paneIndex = nextSubPaneIndex++;
     const metaName = (state.indicatorMeta[indId] && state.indicatorMeta[indId].name) || ind.name || indId;
@@ -2367,6 +2373,21 @@ async function initIndicators() {
     let styleHtml = "";
 
     if (meta.series_defaults && Object.keys(meta.series_defaults).length > 0) {
+      if (id === "rsi" && meta.default_style) {
+        const mergedStyleDef = {
+          ...meta.default_style,
+          ...(indCfg.style || {}),
+        };
+
+        styleHtml += renderStyleBlock(
+          id,
+          "default",
+          "RSI Line",
+          mergedStyleDef,
+          id
+        );
+      }
+
       const subOverrides = indCfg.series_style || {};
 
       for (const [subKey, subDef] of Object.entries(meta.series_defaults)) {
@@ -2588,6 +2609,7 @@ async function loadChart() {
   state.renderedSeriesMap = {};
 
   let nextSubPaneIndex = 1;
+  const paneIndexByGroup = new Map();
   const activeIds = Object.keys(state.activeIndicators);
   const collectedMarkers = [];
   const latestSeriesValues = [];
@@ -2596,7 +2618,18 @@ async function loadChart() {
     const indId = ind.id || activeIds[idx];
     const subId = ind.subId || "default";
     const isOverlay = ind.overlay ?? true;
-    const paneIndex = isOverlay ? 0 : nextSubPaneIndex++;
+    const paneGroup = ind.paneGroup || indId;
+
+    let paneIndex = 0;
+
+    if (!isOverlay) {
+      if (paneIndexByGroup.has(paneGroup)) {
+        paneIndex = paneIndexByGroup.get(paneGroup);
+      } else {
+        paneIndex = nextSubPaneIndex++;
+        paneIndexByGroup.set(paneGroup, paneIndex);
+      }
+    }
 
     const styleOpts = indId ? getStyleOptionsFor(indId, subId) : (ind.options || {});
 

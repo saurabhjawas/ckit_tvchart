@@ -2,7 +2,7 @@
   "chart": {
     "default_symbol": "RELIANCE",
     "timeframe": "D",
-    "history_months": 250,
+    "history_months": 185,
     "closed_sessions": true,
     "log_scale": true,
     "price_indicator_labels": false,
@@ -46,31 +46,31 @@
       "series_style": {
         "ma1": {
           "color": "#FF0000",
-          "opacity": 60,
+          "opacity": 80,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma2": {
-          "color": "#FFFF00",
-          "opacity": 60,
+          "color": "#2563EB",
+          "opacity": 80,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma3": {
           "color": "#B400FF",
-          "opacity": 60,
+          "opacity": 80,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma4": {
           "color": "#00FF00",
-          "opacity": 60,
+          "opacity": 80,
           "lineWidth": 1,
           "lineStyle": 0
         },
         "ma5": {
           "color": "#00FFFF",
-          "opacity": 60,
+          "opacity": 80,
           "lineWidth": 1,
           "lineStyle": 0
         }
@@ -80,6 +80,8 @@
       "enabled": true,
       "params": {
         "length": 14,
+        "ma_enabled": true,
+        "ma_length": 14,
         "level_30": true,
         "level_40": true,
         "level_50": true,
@@ -91,6 +93,14 @@
         "opacity": 100,
         "lineWidth": 2,
         "lineStyle": 0
+      },
+      "series_style": {
+        "ma": {
+          "color": "#ff9800",
+          "opacity": 100,
+          "lineWidth": 1,
+          "lineStyle": 0
+        }
       }
     },
     "darvas_box": {
